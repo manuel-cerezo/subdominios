@@ -3,16 +3,18 @@
 Estas instrucciones se aplican a todo el repositorio. Lee `README.md` y
 [`docs/approach.md`](docs/approach.md) antes de modificar código.
 
-## Estado
+## Decisiones tomadas
 
-El proyecto está en fase de diseño. Hasta que Manuel apruebe el diseño de la
-[maqueta](maqueta/index.html), el nombre y el dominio:
+- Manuel aprobó el diseño de la [maqueta](maqueta/index.html) el 18/12/2026.
+- La web vivirá en **subdominios.manuelcerezo.com**, en el plan gratuito de Cloudflare Workers.
+- El repo es **privado**: la web no enlaza al código.
 
-- No subas nada a `origin` ni despliegues. Los commits locales en una rama o worktree sí están permitidos.
-- No crees recursos en Cloudflare (Workers, KV, rutas, DNS).
+## Sincronización antes de empezar
 
-Cuando Manuel lo apruebe, este apartado se sustituye por las instrucciones de
-sincronización habituales y la regla de publicar de «Tareas» pasa a aplicarse.
+- Antes de empezar cualquier tarea, ejecuta `git fetch origin main` y comprueba la divergencia con `origin/main`.
+- Si `origin/main` tiene commits nuevos, intégralos antes de modificar archivos. Usa `git merge --ff-only origin/main` cuando sea posible.
+- Conserva el trabajo local ajeno. Si hay divergencia o conflictos, integra y valida los cambios antes de seguir, sin sobrescribir trabajo ni hacer force-push.
+- Vuelve a hacer `git fetch origin main` justo antes de subir.
 
 ## Tareas
 
@@ -47,7 +49,8 @@ sincronización habituales y la regla de publicar de «Tareas» pasa a aplicarse
 
 ### Propio de este proyecto
 
-- Mientras siga vigente el apartado «Estado» de arriba, la regla de subir a `origin/main` queda en suspenso: termina las tareas con commits locales y dilo en el `finish`.
+- No crees recursos de Cloudflare (Worker, KV, rutas, DNS, secretos) fuera de las tareas que lo piden (SUB-02 y SUB-11).
+- Todo debe caber en el plan gratuito de Workers (límites en [`docs/approach.md`](docs/approach.md)). Pasar al plan de pago necesita la aprobación de Manuel.
 - La herramienta es pasiva: solo fuentes públicas (registros de Certificate Transparency y DNS) y una petición HTTP GET a la raíz de cada subdominio. No añadas escaneo de puertos, fuerza bruta de nombres más allá de la lista corta de nombres típicos, ni peticiones a rutas o parámetros que elija el usuario, sin que Manuel lo apruebe.
 - Cualquier cambio que suba el número de peticiones a terceros (más fuentes, más nombres, menos caché) debe respetar los límites de [`docs/approach.md`](docs/approach.md) y explicarse en el `finish`.
 - El resumen del `finish` se escribe para quien usa la web: qué ha cambiado para esa persona. Añade también qué debe mirar Manuel.

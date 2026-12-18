@@ -24,10 +24,12 @@ pasiva (sin escaneo de puertos) con límite de búsquedas por persona.
 
 ## Estado
 
-En diseño. Hay una [maqueta estática](maqueta/index.html) (ábrela en el
-navegador; la barra de arriba cambia de vista, de datos, de tema y de ancho) y un
-[approach técnico](docs/approach.md) con la arquitectura prevista: Vite +
-TypeScript y un Cloudflare Worker con assets estáticos y caché en KV.
+Diseño aprobado; falta construirlo. Se publicará en
+**subdominios.manuelcerezo.com**. Hay una [maqueta estática](maqueta/index.html)
+(ábrela en el navegador; la barra de arriba cambia de vista, de datos, de tema y
+de ancho) y un [approach técnico](docs/approach.md) con la arquitectura prevista:
+Vite + TypeScript y un Cloudflare Worker con assets estáticos y caché en KV, en
+el plan gratuito.
 
 ## Tareas
 

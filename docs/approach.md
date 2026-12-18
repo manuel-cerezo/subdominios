@@ -1,7 +1,13 @@
 # Approach técnico
 
-Propuesta para la primera versión. Pendiente de que Manuel apruebe el diseño
-([maqueta](../maqueta/index.html)), el nombre y el dominio.
+Plan de la primera versión.
+
+**Decidido (18/12/2026)**: diseño de la [maqueta](../maqueta/index.html)
+aprobado, dominio **subdominios.manuelcerezo.com**, plan **gratuito** de Workers
+y repo privado.
+
+**Pendiente**: la clave gratuita de Certspotter (ver «Fuentes») y si los nombres
+típicos van activados por defecto.
 
 ## En una frase
 
@@ -84,11 +90,23 @@ nada.
   frecuencia (en la prueba con manuelcerezo.com el primer intento no respondió).
   Reintentos con backoff, `deduplicate=Y`, y si falla del todo seguimos con
   Certspotter y lo avisamos en la lista de fuentes.
-- **Certspotter** sin clave tiene un límite por IP muy bajo, y todas las
-  peticiones salen de IPs compartidas de Cloudflare. **Recomendado: una clave
-  gratuita de SSLMate** guardada como secreto del Worker. En la prueba,
-  Certspotter encontró dos subdominios recientes que crt.sh aún no tenía, así
-  que vale la pena usar las dos.
+- **Certspotter** (de SSLMate) es la segunda fuente. Solo devuelve
+  certificados **no caducados**, así que no sirve sola: lo antiguo sale de
+  crt.sh. En la prueba encontró dos subdominios recientes que crt.sh aún no
+  tenía, así que vale la pena usar las dos.
+  - Sin clave, SSLMate solo lo permite «para uso personal o de evaluación», con
+    un límite sin cifra publicada. No vale para una web pública.
+  - Con la **clave gratuita** (plan Small, 0 $): 10 consultas por hora de
+    dominio completo (`include_subdomains=true`), 100 de un solo nombre.
+    Planes de pago desde 50 $/mes (100 por hora): no hacen falta.
+  - Con 10 por hora, Certspotter se usa solo para dominios que no están en la
+    caché de KV (12 h). Si responde 429, seguimos solo con crt.sh y lo
+    decimos en la lista de fuentes.
+  - La clave se guarda como secreto del Worker (`CERTSPOTTER_API_KEY`) y se
+    manda como `Authorization: Bearer …`. Nunca llega al navegador.
+  - Si Manuel no quiere crear la cuenta, la web funciona solo con crt.sh: se
+    pierden los certificados de los últimos días que crt.sh aún no ha
+    indexado.
 - Plan B si crt.sh se vuelve inutilizable: su base de datos Postgres pública
   (`crt.sh:5432`, usuario `guest`) es accesible desde un Worker con TCP
   sockets. Más rápida, pero más compleja; no para la v1.
