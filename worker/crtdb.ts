@@ -60,7 +60,7 @@ export async function fromCrtDb(domain: string, into: NameSet, emit: Emit): Prom
       const n = addRows(res.rows, domain, into);
       const tries = i === 0 ? 'ok' : `${i + 1}.º intento`;
       if (res.rows.length >= CRTDB_MAX_ROWS) return ev('partial', `${fmt(n)} nombres (lista parcial: hay más de ${fmt(CRTDB_MAX_ROWS)})`, tries);
-      return ev('ok', n ? `${fmt(n)} nombres` : 'Ningún nombre', tries);
+      return ev('ok', n === 0 ? 'Ningún nombre' : n === 1 ? '1 nombre' : `${fmt(n)} nombres`, tries);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       why = /max_client_conn|too many/i.test(msg)
