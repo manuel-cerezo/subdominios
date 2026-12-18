@@ -150,6 +150,13 @@ nada.
 - Los nombres se ordenan con el dominio primero y luego por el certificado más
   reciente. La página comprueba sola los 150 primeros, en lotes de 8 con 3 lotes
   a la vez; el resto se comprueba a petición, de 50 en 50.
+- La portada y los resultados son la misma página: buscar, los ejemplos, el
+  logo y «01 Buscar» cambian la vista con la History API, sin recargar. El
+  cambio va dentro de `document.startViewTransition` (la caja de búsqueda se
+  desliza en lugar de saltar) y entre páginas (`/como-funciona/`) lo hace el
+  navegador con `@view-transition`, con la barra lateral quieta. Mientras llegan
+  los primeros nombres se ven filas esqueleto. Firefox, sin View Transitions,
+  cambia igual pero sin animación.
 - Si no responde ninguna de las dos vías de crt.sh, el descubrimiento se guarda
   solo 15 minutos en lugar de 12 horas, y la página lo explica.
 - `gob.es`, `co.uk` o `github.io` están en la Public Suffix List y se rechazan

@@ -327,6 +327,13 @@ function rowHTML(n: Name): string {
     <div class="host" role="cell">${esc(k.host)}</div>${date}</div>`;
 }
 
+/** Placeholder rows while the first names are on their way. */
+const SKELETON_ROWS = Array.from(
+  { length: 6 },
+  () =>
+    `<div class="row" role="row" aria-hidden="true"><div role="cell"><span class="sk"></span></div><div role="cell"><span class="sk s"></span></div><div role="cell"><span class="sk"></span></div><div role="cell"><span class="sk s"></span></div><div class="date" role="cell"><span class="sk s"></span></div></div>`,
+).join('');
+
 function drawSources() {
   const rows = [...sources.values()].map(
     (s) =>
@@ -339,6 +346,10 @@ function drawSources() {
     rows.push(
       `<li class="${paused ? 'retry' : ''}"><span>Comprobando</span><span>${paused ? 'Límite de comprobaciones: sigo en unos segundos' : `<span class="bar"><i style="width:${pct}%"></i></span>`}</span><span>${nf(checkDone)} / ${nf(checkTotal)}</span></li>`,
     );
+  }
+  if (!rows.length && discovering) {
+    const sk = `<li aria-hidden="true"><span class="sk"></span><span class="sk"></span><span class="sk s"></span></li>`;
+    rows.push(sk, sk, sk);
   }
   $('src').innerHTML = rows.join('');
 }
@@ -387,7 +398,7 @@ function draw() {
   const th = `<div class="row th" role="row"><div role="columnheader">Nombre</div><div role="columnheader">Estado</div><div role="columnheader">Título</div><div role="columnheader">Alojado en</div><div class="date" role="columnheader">Últ. certificado</div></div>`;
   let body: string;
   if (vis.length) body = vis.slice(0, rowsShown).map(rowHTML).join('');
-  else if (discovering && !names.length) body = '';
+  else if (discovering && !names.length) body = SKELETON_ROWS;
   else if (!names.length) body = `<div class="empty">No hay ningún subdominio conocido para ${esc(domain)}.</div>`;
   else if (query) body = `<div class="empty">Ningún nombre contiene «${esc(query)}».</div>`;
   else if (filter === 'down')
@@ -479,12 +490,38 @@ function fromUrl() {
   else showHome();
 }
 
+/** Changes the view in place. Where the browser can, old and new views blend instead of jumping. */
+function swap(update: () => void) {
+  if (!('startViewTransition' in document) || matchMedia('(prefers-reduced-motion: reduce)').matches) return update();
+  document.startViewTransition(update);
+}
+
+/** Goes to another search (or home) without reloading the page. */
+function navigate(url: string) {
+  history.pushState(null, '', url);
+  swap(() => {
+    fromUrl();
+    scrollTo({ top: 0 });
+  });
+}
+
+/** Plain clicks on links to this page ("/" or "/?d=…") stay on the page. */
+const isSearchLink = (a: HTMLAnchorElement, e: MouseEvent) =>
+  a.origin === location.origin &&
+  a.pathname === '/' &&
+  !a.target &&
+  e.button === 0 &&
+  !e.metaKey &&
+  !e.ctrlKey &&
+  !e.shiftKey &&
+  !e.altKey;
+
 $('f').addEventListener('submit', (e) => {
   e.preventDefault();
   const v = $<HTMLInputElement>('q').value.trim();
   if (!v) return;
   history.pushState(null, '', `/?d=${encodeURIComponent(v)}`);
-  void search(v);
+  swap(() => void search(v));
 });
 
 $('fq').addEventListener('input', (e) => {
@@ -495,11 +532,10 @@ $('fq').addEventListener('input', (e) => {
 
 document.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
-  const a = t.closest<HTMLAnchorElement>('#hint a');
-  if (a) {
+  const a = t.closest<HTMLAnchorElement>('a[href]');
+  if (a && isSearchLink(a, e)) {
     e.preventDefault();
-    history.pushState(null, '', a.getAttribute('href')!);
-    fromUrl();
+    if (a.href !== location.href) navigate(a.href);
     return;
   }
   const b = t.closest<HTMLButtonElement>('button');
@@ -524,7 +560,7 @@ document.addEventListener('click', (e) => {
   }
 });
 
-addEventListener('popstate', fromUrl);
+addEventListener('popstate', () => swap(fromUrl));
 // Keep "buscado hace N min" honest while the page stays open.
 setInterval(() => !discovering && render(), 60_000);
 
