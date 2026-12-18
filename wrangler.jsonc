@@ -1,0 +1,28 @@
+{
+  // One Worker serves the static page (dist/, built by Vite) and the API under /api/*.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "subdominios",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Without this flag, fetch() to other hostnames of manuelcerezo.com would skip
+  // their Workers and hit the origin directly, so checks of sibling sites would be wrong.
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
+    "not_found_handling": "404-page"
+  },
+  // Discovery cache (v1:disc:<domain>, 12 h) and exclusion list (v1:excl:<domain>).
+  "kv_namespaces": [{ "binding": "CACHE", "id": "9363b27fceb845d49552c6e8ab96803f" }],
+  // Per-IP limits. Answers served from cache do not count.
+  "ratelimits": [
+    { "name": "RL_SEARCH", "namespace_id": "7301", "simple": { "limit": 6, "period": 60 } },
+    { "name": "RL_CHECK", "namespace_id": "7302", "simple": { "limit": 60, "period": 60 } }
+  ],
+  "routes": [{ "pattern": "subdominios.manuelcerezo.com", "custom_domain": true }],
+  "workers_dev": false,
+  "dev": { "port": 8790 },
+  "observability": { "enabled": true }
+  // Optional secret: CERTSPOTTER_API_KEY (free SSLMate key). Set with `wrangler secret put CERTSPOTTER_API_KEY`.
+}
