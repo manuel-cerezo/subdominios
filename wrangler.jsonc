@@ -14,7 +14,7 @@
     "run_worker_first": ["/api/*"],
     "not_found_handling": "404-page"
   },
-  // Discovery cache (v1:disc:<domain>, 12 h) and exclusion list (v1:excl:<domain>).
+  // Discovery cache (v2:disc:<domain>, 12 h) and exclusion list (v1:excl:<domain>).
   "kv_namespaces": [{ "binding": "CACHE", "id": "9363b27fceb845d49552c6e8ab96803f" }],
   // Per-IP limits. Answers served from cache do not count.
   "ratelimits": [
@@ -25,5 +25,4 @@
   "workers_dev": false,
   "dev": { "port": 8790 },
   "observability": { "enabled": true }
-  // Optional secret: CERTSPOTTER_API_KEY (free SSLMate key). Set with `wrangler secret put CERTSPOTTER_API_KEY`.
 }

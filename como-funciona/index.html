@@ -46,7 +46,6 @@
       <p>Desde 2018, cada certificado HTTPS que emite una autoridad de confianza se anota en registros públicos de <a href="https://certificate.transparency.dev/">Certificate Transparency</a>. Como cada certificado lleva los nombres que protege, esos registros son un buen inventario de los subdominios que han existido.</p>
       <ul>
         <li><strong>crt.sh</strong> es la fuente principal: guarda el histórico completo, incluidos los certificados caducados. Se consulta a la vez por su web y por su base de datos pública. La web falla a menudo con dominios grandes; la base de datos es más completa, pero a veces está llena y hay que reintentar. Basta con que responda una de las dos.</li>
-        <li><strong>Certspotter</strong>, de SSLMate, se usa cuando está configurado. Solo tiene certificados vigentes, pero a veces ve los más recientes antes que crt.sh.</li>
         <li><strong>Nombres típicos</strong>: se preguntan al DNS 36 nombres habituales (<code>www</code>, <code>api</code>, <code>mail</code>, <code>blog</code>, <code>staging</code>…). Si el dominio responde a cualquier nombre (DNS comodín), esta prueba se omite para no llenar la lista de falsos positivos.</li>
       </ul>
       <p>Se unen las fuentes, se quitan los duplicados y los comodines (<code>*.dominio</code>) y se guarda la fecha del certificado más reciente de cada nombre.</p>
@@ -72,8 +71,8 @@
       <h2>Uso responsable</h2>
       <ul>
         <li>Solo fuentes públicas y una visita HTTP normal por nombre. Sin escaneo de puertos, sin fuerza bruta y sin rutas ni parámetros elegidos por quien busca.</li>
-        <li>Cada búsqueda se guarda 12 horas y cada comprobación 1 hora, para no repetir peticiones a nadie.</li>
-        <li>Hay un límite por persona: 6 búsquedas nuevas y 60 tandas de comprobación por minuto. Lo que sale de la caché no cuenta.</li>
+        <li>Cada búsqueda se guarda 12 horas en el servidor, así la siguiente persona que busque el mismo dominio no vuelve a cargar a crt.sh. Tu navegador también guarda tus búsquedas 12 horas y tus comprobaciones 1 hora, para no repetirlas.</li>
+        <li>Hay un límite por persona: 6 búsquedas nuevas y 60 tandas de comprobación por minuto. Lo que ya estaba guardado no cuenta.</li>
         <li>Las visitas se identifican con el agente <code>subdominios.manuelcerezo.com (+https://subdominios.manuelcerezo.com/como-funciona/)</code>.</li>
         <li>No se guardan las IP de quien busca ni un historial de búsquedas.</li>
         <li>Si eres responsable de un dominio y no quieres que aparezca aquí, pídelo a través de <a href="https://manuelcerezo.com">manuelcerezo.com</a> y se excluirá.</li>

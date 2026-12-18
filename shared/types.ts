@@ -1,8 +1,8 @@
 // Types shared by the Worker (API) and the page.
 
-/** crt = crt.sh JSON page, crtdb = crt.sh database, cs = Certspotter, dns = common names tried over DNS.
+/** crt = crt.sh JSON page, crtdb = crt.sh database, dns = common names tried over DNS.
  *  Names found in either crt.sh source carry src 'crt'. */
-export type SourceId = 'crt' | 'crtdb' | 'cs' | 'dns';
+export type SourceId = 'crt' | 'crtdb' | 'dns';
 export type SourceState = 'wait' | 'retry' | 'ok' | 'partial' | 'error' | 'off';
 
 export interface SourceEvent {

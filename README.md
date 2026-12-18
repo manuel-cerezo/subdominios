@@ -27,13 +27,12 @@ Hay tres piezas:
 | --- | --- | --- |
 | [crt.sh](https://crt.sh) (página web) | Lista de certificados en JSON | No |
 | Base de datos de crt.sh | La misma información, más completa. Es una base PostgreSQL pública de solo lectura que crt.sh (Sectigo) ofrece con el usuario `guest` | No |
-| [Certspotter](https://sslmate.com/certspotter/) | Tercera fuente, solo si se configura su clave gratuita. Hoy no está activa | Clave gratuita |
 | DNS de Cloudflare (`cloudflare-dns.com`) | Saber si cada nombre existe y adónde apunta; probar 36 nombres típicos (`api`, `mail`, `blog`…) | No |
 | Cada subdominio | Una sola petición GET a su raíz para leer el código HTTP y el título | — |
 
-No hay base de datos propia. Lo único que se guarda es una caché para no
-repetir trabajo: la lista de nombres de cada dominio durante 12 horas (en KV) y
-la comprobación de cada nombre durante 1 hora (en la Cache API). Todo cabe en
+No hay base de datos propia. El servidor solo guarda la lista de nombres de
+cada dominio durante 12 horas (en KV), compartida por todos. Tu navegador
+guarda tus búsquedas 12 horas y tus comprobaciones 1 hora (en `localStorage`). Todo cabe en
 el plan gratuito de Cloudflare Workers: cuesta 0 €.
 
 ### Una búsqueda
@@ -82,25 +81,19 @@ sequenceDiagram
     autonumber
     actor U as Navegador
     participant W as Worker
-    participant CA as Cache API 1 h
     participant DNS as DNS
     participant S as Subdominio
+    Note over U: lo comprobado hace menos de 1 h<br/>sale de localStorage
     loop 3 lotes a la vez, primeros 150
         U->>W: POST {d, names}
-        W->>CA: ¿comprobado?
-        alt hace menos de 1 h
-            CA-->>W: resultado
-        else nueva
-            Note over W: máx. 60 por min e IP
-            W->>DNS: A y AAAA
-            DNS-->>W: IPs y CNAME
-            W->>S: GET / (máx. 64 KB)
-            S-->>W: código, cabeceras, título
-            W->>CA: guarda
-        end
+        Note over W: máx. 60 por min e IP
+        W->>DNS: A y AAAA
+        DNS-->>W: IPs y CNAME
+        W->>S: GET / (máx. 64 KB)
+        S-->>W: código, cabeceras, título
         W-->>U: estado, código, título, alojamiento
     end
-    Note over U: filtros y CSV/JSON aquí
+    Note over U: guarda 1 h; filtros y CSV/JSON aquí
 ```
 
 Con eso cada nombre queda en uno de cuatro estados: **activo** (responde),
@@ -132,11 +125,12 @@ index.html, como-funciona/, 404.html   páginas
 src/
   main.ts       la búsqueda: estado, tabla, filtros y exportación
   api.ts        las dos llamadas al Worker
+  cache.ts      caché de consultas en el navegador
   theme.ts      tema claro / oscuro
 worker/
   index.ts      rutas: /api/discover, /api/check y el resto a los estáticos
   routes/       una ruta por archivo
-  sources/      una fuente por archivo: crt, crtdb, certspotter, common-names
+  sources/      una fuente por archivo: crt, crtdb, common-names
   probe.ts      comprobar un nombre: DNS, GET y título
   hosting.ts    adivinar el alojamiento
   domain.ts     limpiar y validar el dominio que escribe la persona
@@ -153,9 +147,8 @@ npm run check     # typecheck + formato + tests + build
 npm run deploy    # check + wrangler deploy (despliegue manual)
 ```
 
-Bindings en `wrangler.jsonc`: KV `CACHE`, límites `RL_SEARCH` y `RL_CHECK`.
-Secreto opcional `CERTSPOTTER_API_KEY` (clave gratuita de SSLMate) con
-`npx wrangler secret put CERTSPOTTER_API_KEY`; sin él no se usa Certspotter.
+Bindings en `wrangler.jsonc`: KV `CACHE` y límites `RL_SEARCH` y `RL_CHECK`.
+Sin secretos.
 
 Si eres responsable de un dominio y no quieres que aparezca, escribe a través
 de [manuelcerezo.com](https://manuelcerezo.com).

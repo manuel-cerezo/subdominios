@@ -7,14 +7,12 @@ interface RateLimiter {
 
 export interface Env {
   ASSETS: Fetcher;
-  /** Discovery results (v1:disc:<domain>) and the exclusion list (v1:excl:<domain>). */
+  /** The only server storage: discovery results (v2:disc:<domain>, 12 h) and the exclusion list (v1:excl:<domain>). */
   CACHE: KVNamespace;
   /** Searches per minute and IP. */
   RL_SEARCH: RateLimiter;
-  /** Uncached checks per minute and IP. */
+  /** Check calls per minute and IP. */
   RL_CHECK: RateLimiter;
-  /** Optional free SSLMate key. Without it Certspotter is not used. */
-  CERTSPOTTER_API_KEY?: string;
 }
 
 export const json = (body: unknown, status = 200, extra: HeadersInit = {}) =>

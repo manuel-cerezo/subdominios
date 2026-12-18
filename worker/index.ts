@@ -9,7 +9,7 @@ export default {
   async fetch(req, env, ctx): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === '/api/discover' && req.method === 'GET') return discoverRoute(req, env, url, ctx);
-    if (url.pathname === '/api/check' && req.method === 'POST') return checkRoute(req, env, ctx);
+    if (url.pathname === '/api/check' && req.method === 'POST') return checkRoute(req, env);
     if (url.pathname.startsWith('/api/')) return json({ error: 'No existe' }, 404);
     return env.ASSETS.fetch(req);
   },

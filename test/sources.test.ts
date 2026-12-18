@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { cleanName, NameSet } from '../shared/names';
-import { parseCertspotter } from '../worker/sources/certspotter';
 import { parseCrt } from '../worker/sources/crt';
 import { addRows } from '../worker/sources/crtdb';
 import crt from './fixtures/crt-manuelcerezo.json';
@@ -56,27 +55,29 @@ describe('parseCrt', () => {
   });
 });
 
-describe('parseCertspotter and merging', () => {
-  it('merges sources and orders by newest certificate, domain first', () => {
+describe('merging sources', () => {
+  it('keeps the newest date, joins sources and orders domain first, then newest', () => {
     const set = new NameSet();
     parseCrt(
       JSON.stringify([{ name_value: 'old.ejemplo.com', not_before: '2022-01-01T00:00:00' }]),
       'ejemplo.com',
       set,
     );
-    parseCertspotter(
+    addRows(
       [
-        { dns_names: ['ejemplo.com', 'new.ejemplo.com', '*.ejemplo.com'], not_before: '2026-12-01T00:00:00Z' },
-        { dns_names: ['old.ejemplo.com'], not_before: '2026-11-01T00:00:00Z' },
+        { name: 'ejemplo.com', last: '2026-12-01' },
+        { name: 'new.ejemplo.com', last: '2026-12-01' },
+        { name: 'old.ejemplo.com', last: '2026-11-01' },
       ],
       'ejemplo.com',
       set,
     );
     set.add('mail.ejemplo.com', null, 'dns');
+    set.add('old.ejemplo.com', null, 'dns');
     expect(set.list('ejemplo.com')).toEqual([
-      { name: 'ejemplo.com', last: '2026-12-01', src: ['cs'] },
-      { name: 'new.ejemplo.com', last: '2026-12-01', src: ['cs'] },
-      { name: 'old.ejemplo.com', last: '2026-11-01', src: ['crt', 'cs'] },
+      { name: 'ejemplo.com', last: '2026-12-01', src: ['crt'] },
+      { name: 'new.ejemplo.com', last: '2026-12-01', src: ['crt'] },
+      { name: 'old.ejemplo.com', last: '2026-11-01', src: ['crt', 'dns'] },
       { name: 'mail.ejemplo.com', last: null, src: ['dns'] },
     ]);
   });

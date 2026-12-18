@@ -6,16 +6,17 @@ Cómo está hecha la primera versión.
 aprobado, dominio **subdominios.manuelcerezo.com**, plan **gratuito** de Workers,
 repo público (desde el 18/12/2026) y nombres típicos activados por defecto.
 
-**Pendiente**: la clave gratuita de Certspotter (ver «Fuentes»). Sin ella la web
-funciona solo con crt.sh y los nombres típicos.
+**Simplificado (18/12/2026, SUB-15)**: sin Certspotter, que nunca se activó.
+El servidor solo guarda en KV la lista de cada dominio; las comprobaciones las
+guarda el navegador.
 
 ## En una frase
 
 Una página estática (Vite + TypeScript, sin framework) servida por **un único
 Cloudflare Worker con assets estáticos**. El Worker hace de API: consulta los
 registros de Certificate Transparency, comprueba cada nombre por DNS-over-HTTPS
-y con una petición HTTP, y guarda los resultados en caché. Sin Next.js, sin base
-de datos al principio.
+y con una petición HTTP. Sin Next.js y sin base de datos propia: el servidor
+guarda en KV la lista de cada dominio y el navegador guarda el resto.
 
 ## Stack
 
@@ -23,9 +24,9 @@ de datos al principio.
 | --- | --- | --- |
 | Interfaz | Vite + TypeScript sin framework, CSS propio | Es una sola página con un formulario y una lista; React o Astro no aportan nada aquí y engordan el bundle. Si más adelante queremos páginas indexables por dominio, se renderizan desde el mismo Worker. |
 | Servidor | Cloudflare Worker con `assets` (un `wrangler.jsonc`) | Un solo despliegue para estáticos y API, como manuelcerezo.com. Workers Builds despliega en cada push a `main`. |
-| Caché | Cache API (por PoP) + KV (global) | Cache API es gratis y sin límite de escrituras; KV guarda el descubrimiento de cada dominio para que la siguiente búsqueda desde cualquier sitio sea instantánea. |
+| Caché | KV en el servidor + `localStorage` en el navegador | KV guarda la lista de cada dominio 12 h y es compartida: la siguiente persona que busque el mismo dominio no espera 20-50 s ni vuelve a cargar a crt.sh. El navegador guarda sus búsquedas (12 h) y sus comprobaciones (1 h) en `src/cache.ts`, una caché de consultas mínima sin librería. |
 | Límite de uso | Binding de Rate Limiting de Workers | Por IP, sin estado propio que mantener. |
-| Tests | Vitest | Los parsers (crt.sh, Certspotter, títulos, detección de alojamiento, CSV) son funciones puras y se prueban con respuestas reales guardadas en `test/fixtures/`. |
+| Tests | Vitest | Los parsers (crt.sh, títulos, detección de alojamiento, CSV) son funciones puras y se prueban con respuestas reales guardadas en `test/fixtures/`. |
 | Dominio | Normalización con `tldts` (Public Suffix List) | Para rechazar sufijos públicos (`co.uk`, `github.io`) y convertir IDN a punycode. |
 
 D1 solo si más adelante queremos historial (cuándo apareció cada subdominio) o
@@ -37,11 +38,10 @@ estadísticas; no hace falta para la v1.
 navegador                         Worker                              fuera
 ─────────                         ──────                              ─────
 GET /                    ──▶  assets estáticos
-GET /api/discover?d=X    ──▶  ¿KV v1:disc:X fresco (< 12 h)?  ── sí ─▶ devuelve
+GET /api/discover?d=X    ──▶  ¿KV v2:disc:X fresco (< 12 h)?  ── sí ─▶ devuelve
    (respuesta NDJSON,          no ▼
     una línea por evento)      crt.sh web (3 intentos, 20-25 s)     ──▶ crt.sh
                                crt.sh base de datos (3 intentos)   ──▶ crt.sh:5432
-                               Certspotter (solo con clave)         ──▶ api.certspotter.com
                                dominio + 36 nombres típicos         ──▶ cloudflare-dns.com
                                une, quita comodines y duplicados,
                                fecha del último certificado
@@ -51,11 +51,11 @@ POST /api/check {names≤8}  ──▶ por nombre, en paralelo:
     por lotes hasta acabar)      GET https://nombre/ (5 s, sin seguir
                                  redirecciones, lee ≤ 64 KB)        ──▶ el subdominio
                                estado, código, <title>, alojamiento
-                               Cache API 1 h por nombre
+   el navegador lo guarda 1 h (localStorage)
 ```
 
 - **Carga progresiva**: `/api/discover` responde en streaming (NDJSON), así la
-  interfaz enseña «crt.sh: 502, reintentando» o «Certspotter: 35 certificados»
+  interfaz enseña «crt.sh: 502, reintentando» o «490 nombres»
   según llegan. Luego el navegador pide las comprobaciones por lotes y va
   rellenando la lista.
 - **Estados**: *activo* (responde 2xx/3xx), *protegido* (401, 403 o pantalla de
@@ -74,10 +74,10 @@ POST /api/check {names≤8}  ──▶ por nombre, en paralelo:
 
 | Límite (plan gratuito) | Valor | Cómo lo respetamos |
 | --- | --- | --- |
-| Subpeticiones por invocación | 50 | Descubrimiento: 3 intentos de crt.sh web + 3 conexiones a su base de datos + 1 Certspotter + 38 DoH (comodín, dominio y 36 nombres) = 45. Comprobación: lotes de 8 nombres × hasta 4 (DoH A, DoH AAAA, HTTPS, HTTP) = 32. |
+| Subpeticiones por invocación | 50 | Descubrimiento: 3 intentos de crt.sh web + 3 conexiones a su base de datos + 38 DoH (comodín, dominio y 36 nombres) = 44. Comprobación: lotes de 8 nombres × hasta 4 (DoH A, DoH AAAA, HTTPS, HTTP) = 32. |
 | CPU por invocación | 10 ms | Es CPU, no tiempo de espera: esperar a crt.sh no cuenta. Lo caro sería parsear JSON enorme de crt.sh: la web se lee hasta 4 MB y la base de datos devuelve los nombres ya agregados (uno por fila, máx. 5.000). |
 | Peticiones al Worker | 100.000/día | Una búsqueda ≈ 1 discover + N/10 checks; ~10.000 búsquedas al día. Los estáticos no cuentan. |
-| KV | 100.000 lecturas y 1.000 escrituras al día | 1 escritura por dominio nuevo al día; las comprobaciones van a Cache API, que no tiene límite. |
+| KV | 100.000 lecturas y 1.000 escrituras al día | 1 escritura por dominio nuevo cada 12 h; las comprobaciones no se guardan en el servidor. |
 
 **Coste**: 0 € en el plan gratuito para un uso normal. Si se hace popular o los
 dominios grandes chocan con los 10 ms de CPU, el plan Workers Paid (5 $/mes)
@@ -98,23 +98,9 @@ nada.
     agrega en el servidor (nombre + fecha del último certificado, máx. 5.000
     filas) para que el Worker gaste poca CPU. No admite `statement_timeout` al
     conectar; el límite de tiempo lo pone el cliente (50 s).
-- **Certspotter** (de SSLMate) es la segunda fuente. Solo devuelve
-  certificados **no caducados**, así que no sirve sola: lo antiguo sale de
-  crt.sh. En la prueba encontró dos subdominios recientes que crt.sh aún no
-  tenía, así que vale la pena usar las dos.
-  - Sin clave, SSLMate solo lo permite «para uso personal o de evaluación», con
-    un límite sin cifra publicada. No vale para una web pública.
-  - Con la **clave gratuita** (plan Small, 0 $): 10 consultas por hora de
-    dominio completo (`include_subdomains=true`), 100 de un solo nombre.
-    Planes de pago desde 50 $/mes (100 por hora): no hacen falta.
-  - Con 10 por hora, Certspotter se usa solo para dominios que no están en la
-    caché de KV (12 h). Si responde 429, seguimos solo con crt.sh y lo
-    decimos en la lista de fuentes.
-  - La clave se guarda como secreto del Worker (`CERTSPOTTER_API_KEY`) y se
-    manda como `Authorization: Bearer …`. Nunca llega al navegador.
-  - Si Manuel no quiere crear la cuenta, la web funciona solo con crt.sh: se
-    pierden los certificados de los últimos días que crt.sh aún no ha
-    indexado.
+- **Certspotter** (SSLMate) se probó y se quitó: solo tiene certificados
+  vigentes, sin clave solo permite uso personal y con la clave gratuita da 10
+  consultas por hora. crt.sh por sus dos vías basta.
 - **Comodines**: un subdominio cubierto solo por `*.dominio` no aparece en CT.
   Los nombres típicos por DNS lo compensan un poco; además, si un dominio
   responde a cualquier nombre (DNS comodín), lo detectamos resolviendo un nombre
@@ -126,9 +112,10 @@ nada.
 - **Solo pasivo + HTTP básico**: una petición GET a la raíz de cada subdominio,
   sin seguir redirecciones, sin escaneo de puertos, sin rutas ni parámetros que
   elija el usuario. Eso deja poco margen para usar la web como proxy o para
-  atacar a terceros, y la caché de 1 h evita repetir golpes al mismo host.
+  atacar a terceros. El navegador guarda cada comprobación 1 h y no la repite.
 - **Límites por IP** (Rate Limiting binding): p. ej. 6 búsquedas nuevas por
-  minuto y 60 lotes de comprobación por minuto. Lo que sale de caché no cuenta.
+  minuto y 60 lotes de comprobación por minuto. Las búsquedas que salen de KV
+  no cuentan.
 - **Topes por búsqueda**: se comprueban como mucho 150 nombres; el resto se
   lista «sin comprobar» con un botón para seguir.
 - **Validación**: solo nombres de dominio registrables (nada de IPs,
@@ -146,7 +133,10 @@ nada.
 1. Dominios enormes (`google.com`, `amazon.com`): miles de nombres y respuestas
    de crt.sh de decenas de MB. Tope de tamaño y aviso de «lista parcial».
 2. Bloqueos de IP: crt.sh o algún host puede bloquear las IPs de Workers. Se
-   verá en producción; la base de datos de crt.sh (SUB-13) y la clave de Certspotter mitigan.
+   verá en producción; tener dos vías a crt.sh (web y base de datos) lo mitiga.
+   En una medición del 18/12/2026, con un solo intento, la base de datos falló en
+   4 de 8 dominios (llena o lenta) y la web en 2 de 4 (502 con dominios grandes):
+   fallan en casos distintos, por eso se mantienen las dos.
 3. Falsos «caídos»: hosts que bloquean bots o tardan más de 5 s. Lo mostramos
    con su motivo («sin respuesta en 5 s», «502») para que se entienda.
 

@@ -1,17 +1,14 @@
-// POST /api/check  { d, names, fresh? }
+// POST /api/check  { d, names }
 // Checks up to MAX_CHECK_BATCH names: DNS, HTTP code, title and host.
-import type { Check, CheckResponse } from '../../shared/types';
+// Nothing is stored here: the browser keeps each answer for an hour.
+import type { CheckResponse } from '../../shared/types';
 import { MAX_CHECK_BATCH } from '../../shared/types';
 import { normalizeDomain } from '../domain';
 import { clientIp, isExcluded, json, type Env } from '../env';
 import { checkName } from '../probe';
 
-const TTL = 3600; // seconds
-
-const cacheKey = (name: string) => new Request(`https://subdominios.cache/v1/check/${name}`);
-
-export async function checkRoute(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  let body: { d?: unknown; names?: unknown; fresh?: unknown };
+export async function checkRoute(req: Request, env: Env): Promise<Response> {
+  let body: { d?: unknown; names?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -30,22 +27,11 @@ export async function checkRoute(req: Request, env: Env, ctx: ExecutionContext):
   }
   if (await isExcluded(env, domain)) return json({ error: 'Dominio excluido' }, 403);
 
-  // Names checked in the last hour come from the cache and do not count for the limit.
-  const cache = caches.default;
-  const hits = body.fresh === true ? [] : await Promise.all(names.map((n) => cache.match(cacheKey(n))));
-  const results = await Promise.all(names.map(async (_, i) => (hits[i] ? ((await hits[i].json()) as Check) : null)));
-  const missing = names.filter((_, i) => !results[i]);
-
-  if (missing.length) {
-    const { success } = await env.RL_CHECK.limit({ key: clientIp(req) });
-    if (!success) {
-      return json({ error: 'Demasiadas comprobaciones seguidas. Espera un minuto.' }, 429, { 'retry-after': '60' });
-    }
-    for (const r of await Promise.all(missing.map(checkName))) {
-      results[names.indexOf(r.name)] = r;
-      const stored = new Response(JSON.stringify(r), { headers: { 'cache-control': `max-age=${TTL}` } });
-      ctx.waitUntil(cache.put(cacheKey(r.name), stored));
-    }
+  const { success } = await env.RL_CHECK.limit({ key: clientIp(req) });
+  if (!success) {
+    return json({ error: 'Demasiadas comprobaciones seguidas. Espera un minuto.' }, 429, { 'retry-after': '60' });
   }
-  return json({ results: results as Check[] } satisfies CheckResponse);
+
+  const results = await Promise.all(names.map(checkName));
+  return json({ results } satisfies CheckResponse);
 }

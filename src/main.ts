@@ -1,8 +1,9 @@
 import './style.css';
 import { exportFileName, toCSV, toJSON, type ExportRow } from '../shared/export';
-import type { Check, DiscoverEvent, Name, SourceEvent, SourceId, Status } from '../shared/types';
+import type { Check, DiscoverEvent, DoneEvent, Name, SourceEvent, SourceId, Status } from '../shared/types';
 import { MAX_CHECK_BATCH } from '../shared/types';
 import * as api from './api';
+import * as cache from './cache';
 import { initTheme } from './theme';
 
 // ---------------------------------------------------------------- settings
@@ -14,11 +15,14 @@ const PARALLEL_BATCHES = 3;
 const ROWS_STEP = 300;
 /** Pause after the Worker says too many checks (429). */
 const RATE_PAUSE = 30_000;
+/** How long this browser keeps answers: the same times as the Worker. */
+const KEEP_SEARCH = 12 * 3600_000;
+const KEEP_SEARCH_PARTIAL = 15 * 60_000;
+const KEEP_CHECK = 3600_000;
 
 const SOURCE_LABEL: Record<SourceId, string> = {
   crt: 'crt.sh (web)',
   crtdb: 'crt.sh (base de datos)',
-  cs: 'Certspotter',
   dns: 'Nombres típicos',
 };
 const STATUS_LABEL: Record<Status, string> = { ok: 'Activo', lock: 'Protegido', down: 'Caído', nodns: 'Sin DNS' };
@@ -149,6 +153,12 @@ async function search(input: string, fresh = false) {
   document.title = `${domain} · subdominios`;
   draw();
 
+  const saved = fresh ? null : cache.read<DoneEvent>(`search:${domain}`);
+  if (saved) {
+    onEvent({ ...saved, cached: true });
+    return;
+  }
+
   let res: Response;
   try {
     res = await api.discover(domain, fresh, ctrl.signal);
@@ -185,6 +195,10 @@ function onEvent(e: DiscoverEvent): boolean {
       queueChecks();
       break;
     case 'done':
+      if (!e.cached || !cache.read(`search:${e.domain}`)) {
+        const keep = e.partial ? KEEP_SEARCH_PARTIAL : KEEP_SEARCH;
+        cache.write(`search:${e.domain}`, e, Date.parse(e.checkedAt) + keep);
+      }
       discovering = false;
       domain = e.domain;
       names = e.names;
@@ -221,7 +235,9 @@ function queueChecks() {
   const ctrl = run;
   const todo: string[] = [];
   for (const n of names.slice(0, checkBudget)) {
-    if (!checks.has(n.name) && !queued.has(n.name)) {
+    const saved = freshChecks ? null : cache.read<Check>(`check:${n.name}`);
+    if (saved) checks.set(n.name, saved);
+    else if (!checks.has(n.name) && !queued.has(n.name)) {
       queued.add(n.name);
       todo.push(n.name);
     }
@@ -242,7 +258,7 @@ async function checkBatch(batch: string[], ctrl: AbortController) {
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     if (run !== ctrl) return;
     try {
-      const answer = await api.check(domain, batch, freshChecks, ctrl.signal);
+      const answer = await api.check(domain, batch, ctrl.signal);
       if (answer.kind === 'rate') {
         // The Worker allows 60 checks a minute per IP: wait and try the same batch again.
         pausedUntil = Date.now() + RATE_PAUSE;
@@ -251,7 +267,10 @@ async function checkBatch(batch: string[], ctrl: AbortController) {
       }
       if (answer.kind === 'failed') break;
       if (run !== ctrl) return;
-      for (const r of answer.results) checks.set(r.name, r);
+      for (const r of answer.results) {
+        checks.set(r.name, r);
+        cache.write(`check:${r.name}`, r, Date.now() + KEEP_CHECK);
+      }
       break;
     } catch {
       if (ctrl.signal.aborted) return;
@@ -510,5 +529,6 @@ addEventListener('popstate', fromUrl);
 // Keep "buscado hace N min" honest while the page stays open.
 setInterval(() => !discovering && render(), 60_000);
 
+cache.prune();
 initTheme();
 fromUrl();

@@ -4,7 +4,6 @@ import { NameSet } from '../../shared/names';
 import type { DiscoverEvent, DoneEvent, SourceEvent } from '../../shared/types';
 import { normalizeDomain } from '../domain';
 import { clientIp, isExcluded, type Env } from '../env';
-import { fromCertspotter } from '../sources/certspotter';
 import { fromCommonNames } from '../sources/common-names';
 import { CRT_ATTEMPTS, fromCrt } from '../sources/crt';
 import { fromCrtDb } from '../sources/crtdb';
@@ -55,7 +54,7 @@ async function discover(req: Request, env: Env, url: URL, write: Write): Promise
 
   if (await isExcluded(env, domain)) return write({ type: 'error', code: 'excluded', message: MESSAGES.excluded });
 
-  const key = `v1:disc:${domain}`;
+  const key = `v2:disc:${domain}`;
   const cached = await env.CACHE.get<DoneEvent>(key, 'json');
   const replay = (done: DoneEvent) => {
     for (const s of done.sources) write(s);
@@ -70,19 +69,18 @@ async function discover(req: Request, env: Env, url: URL, write: Write): Promise
     return write({ type: 'error', code: 'rate', message: MESSAGES.rate });
   }
 
-  const done = await search(domain, env.CERTSPOTTER_API_KEY, write);
+  const done = await search(domain, write);
   write(done);
   await env.CACHE.put(key, JSON.stringify(done), { expirationTtl: crtAnswered(done.sources) ? TTL : TTL_PARTIAL });
 }
 
 /** Runs every source in parallel; each one reports as soon as it finishes. */
-async function search(domain: string, csKey: string | undefined, write: Write): Promise<DoneEvent> {
+async function search(domain: string, write: Write): Promise<DoneEvent> {
   const set = new NameSet();
   const emit = (e: SourceEvent) => write(e);
 
   emit(sourceEvent('crt', 'wait', 'Esperando respuesta…', `intento 1 de ${CRT_ATTEMPTS}`));
   emit(sourceEvent('crtdb', 'wait', 'Conectando…'));
-  if (csKey) emit(sourceEvent('cs', 'wait', 'Esperando respuesta…'));
   emit(sourceEvent('dns', 'wait', 'Probando por DNS'));
 
   const run = async (job: Promise<SourceEvent>) => {
@@ -94,7 +92,6 @@ async function search(domain: string, csKey: string | undefined, write: Write): 
   const sources = await Promise.all([
     run(fromCrt(domain, set, emit)),
     run(fromCrtDb(domain, set, emit)),
-    ...(csKey ? [run(fromCertspotter(domain, csKey, set))] : []),
     run(fromCommonNames(domain, set, emit)),
   ]);
 

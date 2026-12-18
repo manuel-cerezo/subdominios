@@ -25,16 +25,11 @@ export async function readEvents(body: NonNullable<Response['body']>, onEvent: (
 export type CheckAnswer = { kind: 'ok'; results: Check[] } | { kind: 'rate' } | { kind: 'failed' };
 
 /** Checks one batch of names (at most MAX_CHECK_BATCH). */
-export async function check(
-  domain: string,
-  names: string[],
-  fresh: boolean,
-  signal: AbortSignal,
-): Promise<CheckAnswer> {
+export async function check(domain: string, names: string[], signal: AbortSignal): Promise<CheckAnswer> {
   const res = await fetch('/api/check', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ d: domain, names, fresh }),
+    body: JSON.stringify({ d: domain, names }),
     signal,
   });
   if (res.status === 429) return { kind: 'rate' };
