@@ -1,5 +1,8 @@
-// Theme switch shared by every page: auto (follows the system), claro or oscuro.
+// Theme switch shared by every page, like the one on manuelcerezo.com:
+// one button that cycles auto (follows the system) → claro → oscuro.
 const KEY = 'sub-theme';
+const ORDER = ['', 'light', 'dark'] as const;
+const LABEL: Record<string, string> = { '': 'Auto', light: 'Claro', dark: 'Oscuro' };
 
 function store(t: string) {
   try {
@@ -18,20 +21,26 @@ function stored(): string {
   }
 }
 
+function current(): string {
+  return document.documentElement.dataset.theme ?? '';
+}
+
 export function setTheme(t: string, save = true) {
   if (t) document.documentElement.dataset.theme = t;
   else delete document.documentElement.dataset.theme;
   if (save) store(t);
-  document
-    .querySelectorAll<HTMLButtonElement>('[data-th]')
-    .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.th === t)));
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]')) {
+    b.textContent = LABEL[t] ?? LABEL[''];
+    b.setAttribute('aria-label', `Tema: ${(LABEL[t] ?? LABEL['']).toLowerCase()}. Cambiar`);
+  }
 }
 
-/** Applies the saved theme and wires the buttons with data-th. */
+/** Applies the saved theme and wires the buttons with data-theme-toggle. */
 export function initTheme() {
   document.addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-th]');
-    if (b) setTheme(b.dataset.th ?? '');
+    if (!(e.target as HTMLElement).closest('[data-theme-toggle]')) return;
+    const i = ORDER.indexOf(current() as (typeof ORDER)[number]);
+    setTheme(ORDER[(i + 1) % ORDER.length]);
   });
   setTheme(stored(), false);
 }

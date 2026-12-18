@@ -1,41 +1,92 @@
 # subdominios
 
-**https://subdominios.manuelcerezo.com**
-
-Escribes un dominio y te lista sus subdominios conocidos: si siguen vivos, qué
+Escribe un dominio y mira **todos sus subdominios**: si siguen vivos, qué
 página sirven y dónde están alojados. Gratis, sin cuenta y sin guardar nada
 tuyo.
 
+**[subdominios.manuelcerezo.com](https://subdominios.manuelcerezo.com)** ·
+[Cómo funciona](https://subdominios.manuelcerezo.com/como-funciona/) ·
+[API](https://subdominios.manuelcerezo.com/como-funciona/#api)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/resultados-oscuro.png">
+  <img alt="Resultados de manuelcerezo.com: ocho subdominios con su estado, título, alojamiento y fecha del último certificado" src="docs/img/resultados-claro.png">
+</picture>
+
 Para agentes: las instrucciones de trabajo están en [`AGENTS.md`](AGENTS.md).
 
-## Cómo funciona, en sencillo
+## En 30 segundos
 
-Cada vez que alguien pone HTTPS en una web, la autoridad que emite el
-certificado lo apunta en un registro público (Certificate Transparency). Ese
-registro dice qué nombres cubre cada certificado: `api.ejemplo.com`,
-`blog.ejemplo.com`… La web lee esos registros y luego mira si cada nombre sigue
-respondiendo.
+Cada vez que alguien pone HTTPS en una web, el certificado queda apuntado en
+un registro público (Certificate Transparency) con los nombres que cubre:
+`api.ejemplo.com`, `blog.ejemplo.com`… La web lee esos registros, prueba 36
+nombres típicos por DNS y después visita una vez la portada de cada nombre.
 
-Hay tres piezas:
+| Estado | Qué significa |
+| --- | --- |
+| 🟢 **Activo** | Responde: 200, una redirección, incluso un 404 |
+| 🟡 **Protegido** | Responde pero pide acceso: 401, 403 o Cloudflare Access |
+| 🔴 **Caído** | Existe en DNS pero no responde o da un 5xx |
+| ⚪ **Sin DNS** | Ya no existe |
 
-- **Tu navegador** muestra la página. Solo habla con el Worker.
-- **El Worker** (un programa pequeño en Cloudflare) hace todo el trabajo:
-  pregunta a las fuentes, une los resultados y comprueba cada nombre.
-- **Las fuentes públicas**, a las que llama el Worker, nunca tu navegador:
+El alojamiento (Vercel, GitHub Pages, Cloudflare…) se deduce del CNAME y de
+las cabeceras.
 
-| Servicio | Para qué | Cuenta |
+## Cómo funciona por dentro
+
+Tu navegador solo habla con el Worker. El Worker es quien llama a todo lo
+demás.
+
+```mermaid
+flowchart LR
+    N(["Tu navegador<br/>guarda tus búsquedas 12 h<br/>y tus comprobaciones 1 h"])
+    W["Worker<br/>Cloudflare"]
+    KV[("KV<br/>lista por dominio, 12 h")]
+    CW["crt.sh web"]
+    DB[("crt.sh<br/>base de datos")]
+    DNS["DNS de Cloudflare"]
+    S["cada subdominio"]
+
+    N -- "buscar" --> W
+    N -- "comprobar" --> W
+    W <--> KV
+    W -- "JSON" --> CW
+    W -- "SQL, usuario guest" --> DB
+    W -- "DNS-over-HTTPS" --> DNS
+    W -- "un GET a /" --> S
+
+    classDef accent fill:#c0141f,stroke:#c0141f,color:#fff
+    classDef store fill:#f1f0eb,stroke:#141413,color:#141413
+    class W accent
+    class KV,N store
+```
+
+| Servicio | Para qué | ¿Cuenta? |
 | --- | --- | --- |
-| [crt.sh](https://crt.sh) (página web) | Lista de certificados en JSON | No |
-| Base de datos de crt.sh | La misma información, más completa. Es una base PostgreSQL pública de solo lectura que crt.sh (Sectigo) ofrece con el usuario `guest` | No |
-| DNS de Cloudflare (`cloudflare-dns.com`) | Saber si cada nombre existe y adónde apunta; probar 36 nombres típicos (`api`, `mail`, `blog`…) | No |
-| Cada subdominio | Una sola petición GET a su raíz para leer el código HTTP y el título | — |
+| [crt.sh](https://crt.sh), página web | Certificados de un dominio, en JSON | No |
+| crt.sh, base de datos | Lo mismo, más completo. PostgreSQL público de solo lectura que crt.sh (Sectigo) abre con el usuario `guest` | No |
+| DNS de Cloudflare | Si cada nombre existe y adónde apunta | No |
+| Cada subdominio | Un GET a su portada: código HTTP y título | — |
 
-No hay base de datos propia. El servidor solo guarda la lista de nombres de
-cada dominio durante 12 horas (en KV), compartida por todos. Tu navegador
-guarda tus búsquedas 12 horas y tus comprobaciones 1 hora (en `localStorage`). Todo cabe en
-el plan gratuito de Cloudflare Workers: cuesta 0 €.
+Se consulta crt.sh por las dos vías a la vez porque fallan en casos
+distintos: la web da 502 con dominios grandes y la base de datos a veces
+está llena. Basta con que responda una.
 
-### Una búsqueda
+**Qué se guarda.** No hay base de datos propia.
+
+| Dónde | Qué | Cuánto |
+| --- | --- | --- |
+| KV, en Cloudflare | La lista de nombres de cada dominio, compartida por todos | 12 h |
+| Tu navegador (`localStorage`) | Tus búsquedas y tus comprobaciones | 12 h y 1 h |
+
+Así la segunda persona que busca un dominio no espera 20-50 s ni vuelve a
+cargar a crt.sh, y volver a una búsqueda tuya no llama al servidor. Todo cabe
+en el plan gratuito de Workers: **0 €**.
+
+<details>
+<summary>Paso a paso, en diagramas de secuencia</summary>
+
+Una búsqueda:
 
 ```mermaid
 sequenceDiagram
@@ -69,12 +120,7 @@ sequenceDiagram
     end
 ```
 
-La respuesta llega por partes (una línea JSON por evento), así la página
-enseña cada fuente en cuanto termina. Basta con que responda una de las dos
-vías de crt.sh: la web falla a menudo con un 502 y la base de datos a veces
-está llena.
-
-### La comprobación de cada nombre
+La comprobación de cada nombre:
 
 ```mermaid
 sequenceDiagram
@@ -96,12 +142,9 @@ sequenceDiagram
     Note over U: guarda 1 h; filtros y CSV/JSON aquí
 ```
 
-Con eso cada nombre queda en uno de cuatro estados: **activo** (responde),
-**protegido** (pide acceso: 401, 403 o Cloudflare Access), **caído** (existe
-en DNS pero no responde bien) o **sin DNS** (ya no existe). El alojamiento
-(Vercel, GitHub Pages, Cloudflare…) se deduce del CNAME y de las cabeceras.
+</details>
 
-### Lo que no hace
+## Lo que no hace
 
 - No ve los subdominios que solo cubre un certificado comodín
   (`*.ejemplo.com`), salvo los 36 nombres típicos.
@@ -110,15 +153,15 @@ en DNS pero no responde bien) o **sin DNS** (ya no existe). El alojamiento
   dentro de ellas es de un dueño distinto.
 - Limita las búsquedas por persona para no cargar a crt.sh.
 
-Más detalle, para quien usa la web, en
-[Cómo funciona](https://subdominios.manuelcerezo.com/como-funciona/). La
-arquitectura y los límites técnicos están en el
-[approach técnico](docs/approach.md).
+Si eres responsable de un dominio y no quieres que aparezca, pídelo a través
+de [manuelcerezo.com](https://manuelcerezo.com).
 
 ## El código
 
 Vite + TypeScript sin framework para la página y un único Cloudflare Worker
-que sirve los estáticos y la API.
+que sirve los estáticos y la API. El diseño sigue el de
+[manuelcerezo.com](https://manuelcerezo.com): fuente Geist, papel cálido, un
+rojo de acento y modo claro y oscuro.
 
 ```text
 index.html, como-funciona/, 404.html   páginas
@@ -126,7 +169,8 @@ src/
   main.ts       la búsqueda: estado, tabla, filtros y exportación
   api.ts        las dos llamadas al Worker
   cache.ts      caché de consultas en el navegador
-  theme.ts      tema claro / oscuro
+  theme.ts      tema auto / claro / oscuro
+  style.css     colores y maquetación
 worker/
   index.ts      rutas: /api/discover, /api/check y el resto a los estáticos
   routes/       una ruta por archivo
@@ -148,10 +192,8 @@ npm run deploy    # check + wrangler deploy (despliegue manual)
 ```
 
 Bindings en `wrangler.jsonc`: KV `CACHE` y límites `RL_SEARCH` y `RL_CHECK`.
-Sin secretos.
-
-Si eres responsable de un dominio y no quieres que aparezca, escribe a través
-de [manuelcerezo.com](https://manuelcerezo.com).
+Sin secretos. La arquitectura y los límites técnicos están en el
+[approach técnico](docs/approach.md).
 
 ## Tareas
 

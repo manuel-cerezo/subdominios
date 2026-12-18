@@ -11,7 +11,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
   <script>try{var t=localStorage.getItem('sub-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
@@ -19,20 +19,18 @@
 <div class="wrap">
 
   <aside>
-    <div>
+    <div class="who">
       <a class="brand" href="/"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="4" cy="4" r="2.2" fill="currentColor" stroke="none"/><path d="M4 6.5v8M4 9.5h5M4 14.5h5" stroke-linecap="round"/><circle cx="12" cy="9.5" r="1.9"/><circle cx="12" cy="14.5" r="1.9"/></svg>subdominios</a>
-      <h1>Escribe un dominio y mira todos los subdominios que se conocen de él, si siguen vivos y dónde están alojados.</h1>
+      <p>Buscador de subdominios</p>
+      <p>por <a href="https://manuelcerezo.com">Manuel Cerezo</a></p>
     </div>
-    <div class="links">
-      <a class="u" href="/">Buscar un dominio</a>
-      <a class="u" href="#api">API</a>
-      <a class="u" href="https://manuelcerezo.com">manuelcerezo.com ↗</a>
-    </div>
-    <div class="theme" aria-label="Tema">
-      <button class="tab" type="button" data-th="" aria-pressed="true">Auto</button>
-      <button class="tab" type="button" data-th="light" aria-pressed="false">Claro</button>
-      <button class="tab" type="button" data-th="dark" aria-pressed="false">Oscuro</button>
-    </div>
+    <nav aria-label="Secciones"><ol class="nav">
+      <li><a href="/"><span aria-hidden="true">01</span>Buscar</a></li>
+      <li><a href="/como-funciona/" aria-current="page"><span aria-hidden="true">02</span>Cómo funciona</a></li>
+      <li><a href="/como-funciona/#api"><span aria-hidden="true">03</span>API</a></li>
+      <li><a href="https://manuelcerezo.com"><span aria-hidden="true">04</span>manuelcerezo.com ↗</a></li>
+    </ol></nav>
+    <div class="theme"><span>Tema</span><button class="key" type="button" data-theme-toggle>Auto</button></div>
   </aside>
 
   <main>

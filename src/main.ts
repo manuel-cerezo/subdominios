@@ -321,9 +321,8 @@ function rowHTML(n: Name): string {
   }
   const code = k.code ? ` <span class="mono">${k.code}</span>` : '';
   const t = k.title || k.reason || 'Sin título';
-  const cls = k.status === 'lock' || k.status === 'ok' ? '' : k.status;
   return `<div class="row${isNew}${k.status === 'down' ? ' down' : ''}" role="row">${name}
-    <div role="cell"><span class="state ${cls}">${STATUS_LABEL[k.status]}${code}</span></div>
+    <div role="cell"><span class="state ${k.status}">${STATUS_LABEL[k.status]}${code}</span></div>
     <div class="title${k.title ? '' : ' none'}" role="cell" title="${esc(t)}">${esc(t)}</div>
     <div class="host" role="cell">${esc(k.host)}</div>${date}</div>`;
 }
@@ -372,7 +371,7 @@ function draw() {
     .slice(0, 2000)
     .map((n) => {
       const k = checks.get(n.name);
-      const cls = k ? (group(k) === 'ok' ? '' : group(k)) : queued.has(n.name) ? 'wait' : 'unchecked';
+      const cls = k ? k.status : queued.has(n.name) ? 'wait' : 'unchecked';
       return `<i class="${cls}" title="${esc(n.name)}"></i>`;
     })
     .join('');

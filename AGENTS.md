@@ -5,7 +5,7 @@ Estas instrucciones se aplican a todo el repositorio. Lee `README.md` y
 
 ## Decisiones tomadas
 
-- Manuel aprobó el diseño de la [maqueta](maqueta/index.html) el 18/12/2026.
+- Manuel aprobó el diseño de la [maqueta](maqueta/index.html) el 18/12/2026. Ese mismo día pidió que colores, tipografía y modo oscuro sigan los de manuelcerezo.com (SUB-16).
 - La web vivirá en **subdominios.manuelcerezo.com**, en el plan gratuito de Cloudflare Workers.
 - El repo es **público** desde el 18/12/2026 (antes era privado). No subas secretos, claves ni datos personales: todo lo que se sube es visible.
 
@@ -61,4 +61,4 @@ Estas instrucciones se aplican a todo el repositorio. Lee `README.md` y
 - Arquitectura: Vite + TypeScript sin framework para la interfaz y un único Cloudflare Worker con assets estáticos para la API (ver `docs/approach.md`). No uses Next.js.
 - Antes de subir, `npm run check` (typecheck, tests y build) debe pasar. Si tocas el Worker, prueba también con `npm run dev:api` contra un dominio real.
 - El despliegue es manual con `npm run deploy` mientras no esté conectado Workers Builds.
-- La maqueta (`maqueta/index.html`) es la referencia de diseño: colores, tipografías, estados y comportamiento en móvil.
+- Diseño: la identidad visual es la de manuelcerezo.com (Geist, fondo `#f1f0eb`/`#0e0e0d`, texto `#141413`/`#edece6`, acento `#c0141f`/`#ff5148`, barra lateral con línea, encabezados de sección con línea fuerte, botón de tema como el de la web principal). Los tokens están al principio de `src/style.css`. La maqueta (`maqueta/index.html`) sigue siendo la referencia de estructura, estados y comportamiento en móvil.
