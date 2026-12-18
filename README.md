@@ -192,10 +192,3 @@ npm run deploy    # check + wrangler deploy (despliegue manual)
 Bindings en `wrangler.jsonc`: KV `CACHE` y límites `RL_SEARCH` y `RL_CHECK`.
 Sin secretos. La arquitectura y los límites técnicos están en el
 [approach técnico](docs/approach.md).
-
-## Tareas
-
-Las tareas pendientes y sus criterios de aceptación se gestionan solo en
-Kanvas, el tablero de Manuel (repo privado `manuel-cerezo/kanvas`, grupo
-`SUB`), con su CLI `kanvas.py`. Cómo trabajan con él los agentes está en
-[AGENTS.md](AGENTS.md#tareas).
