@@ -15,7 +15,7 @@ const fmt = (n: number) => n.toLocaleString('es-ES');
 /** Above this, crt.sh answers are cut: parsing more would not fit the CPU of the free plan. */
 export const CRT_MAX_BYTES = 4_000_000;
 // crt.sh often answers 502 in a fraction of a second, so retrying is cheap.
-const CRT_TIMEOUTS = [20_000, 25_000, 25_000, 25_000];
+const CRT_TIMEOUTS = [20_000, 25_000, 25_000];
 export const CRT_ATTEMPTS = CRT_TIMEOUTS.length;
 
 /**

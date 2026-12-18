@@ -6,7 +6,8 @@
   "compatibility_date": "2026-12-01",
   // Without this flag, fetch() to other hostnames of manuelcerezo.com would skip
   // their Workers and hit the origin directly, so checks of sibling sites would be wrong.
-  "compatibility_flags": ["global_fetch_strictly_public"],
+  // nodejs_compat: the pg client used for the crt.sh database.
+  "compatibility_flags": ["global_fetch_strictly_public", "nodejs_compat"],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

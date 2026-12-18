@@ -75,3 +75,25 @@ describe('parseCertspotter and merging', () => {
     ]);
   });
 });
+
+describe('crt.sh database rows', () => {
+  it('keeps real names with their dates and drops wildcards', async () => {
+    const { addRows } = await import('../worker/crtdb');
+    const set = new NameSet();
+    const n = addRows(
+      [
+        { name: 'x.com', last: '2026-12-01' },
+        { name: '*.x.com', last: '2026-12-01' },
+        { name: 'api.x.com', last: '2026-11-20' },
+        { name: 'notx.com', last: '2026-11-20' },
+      ],
+      'x.com',
+      set,
+    );
+    expect(n).toBe(2);
+    expect(set.list('x.com')).toEqual([
+      { name: 'x.com', last: '2026-12-01', src: ['crt'] },
+      { name: 'api.x.com', last: '2026-11-20', src: ['crt'] },
+    ]);
+  });
+});

@@ -115,7 +115,7 @@ form { display: flex; gap: 8px; align-items: stretch; }
 /* Sources */
 .src { list-style: none; margin: 18px 0 0; padding: 0; display: grid; border-top: 0.5px solid var(--rule); }
 .src li {
-  display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  display: grid; grid-template-columns: 180px minmax(0, 1fr) auto; gap: 12px; align-items: center;
   min-height: 38px; padding: 6px 0; border-bottom: 0.5px solid var(--rule); font-size: 13.5px;
 }
 .src li span:nth-child(2) { color: var(--ink-2); }
@@ -124,7 +124,7 @@ form { display: flex; gap: 8px; align-items: stretch; }
 .src li.retry span:nth-child(2), .src li.error span:nth-child(2) { color: var(--down); }
 .bar { display: block; height: 2px; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--ink); width: 0; transition: width 0.4s var(--ease); }
-@container app (max-width: 520px) { .src li { grid-template-columns: 104px minmax(0, 1fr) auto; } }
+@container app (max-width: 520px) { .src li { grid-template-columns: 112px minmax(0, 1fr) auto; } }
 
 /* Strip: one cell per subdomain */
 .strip { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 20px; }

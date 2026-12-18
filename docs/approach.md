@@ -39,7 +39,8 @@ navegador                         Worker                              fuera
 GET /                    ──▶  assets estáticos
 GET /api/discover?d=X    ──▶  ¿KV v1:disc:X fresco (< 12 h)?  ── sí ─▶ devuelve
    (respuesta NDJSON,          no ▼
-    una línea por evento)      crt.sh  (4 intentos, 20-25 s, backoff)──▶ crt.sh
+    una línea por evento)      crt.sh web (3 intentos, 20-25 s)     ──▶ crt.sh
+                               crt.sh base de datos (3 intentos)   ──▶ crt.sh:5432
                                Certspotter (solo con clave)         ──▶ api.certspotter.com
                                dominio + 36 nombres típicos         ──▶ cloudflare-dns.com
                                une, quita comodines y duplicados,
@@ -73,8 +74,8 @@ POST /api/check {names≤8}  ──▶ por nombre, en paralelo:
 
 | Límite (plan gratuito) | Valor | Cómo lo respetamos |
 | --- | --- | --- |
-| Subpeticiones por invocación | 50 | Descubrimiento: 4 intentos de crt.sh + 1 Certspotter + 38 DoH (comodín, dominio y 36 nombres) = 43. Comprobación: lotes de 8 nombres × hasta 4 (DoH A, DoH AAAA, HTTPS, HTTP) = 32. |
-| CPU por invocación | 10 ms | Es CPU, no tiempo de espera: esperar a crt.sh no cuenta. Lo caro es parsear JSON enorme de crt.sh en dominios grandes; ponemos tope de tamaño (≈ 15 MB) y, si se pasa, usamos solo Certspotter y lo decimos. |
+| Subpeticiones por invocación | 50 | Descubrimiento: 3 intentos de crt.sh web + 3 conexiones a su base de datos + 1 Certspotter + 38 DoH (comodín, dominio y 36 nombres) = 45. Comprobación: lotes de 8 nombres × hasta 4 (DoH A, DoH AAAA, HTTPS, HTTP) = 32. |
+| CPU por invocación | 10 ms | Es CPU, no tiempo de espera: esperar a crt.sh no cuenta. Lo caro sería parsear JSON enorme de crt.sh: la web se lee hasta 4 MB y la base de datos devuelve los nombres ya agregados (uno por fila, máx. 5.000). |
 | Peticiones al Worker | 100.000/día | Una búsqueda ≈ 1 discover + N/10 checks; ~10.000 búsquedas al día. Los estáticos no cuentan. |
 | KV | 100.000 lecturas y 1.000 escrituras al día | 1 escritura por dominio nuevo al día; las comprobaciones van a Cache API, que no tiene límite. |
 
@@ -86,10 +87,17 @@ nada.
 
 ## Fuentes y sus riesgos
 
-- **crt.sh** es la más completa pero inestable: da 502 o tarda más de 30 s con
-  frecuencia (en la prueba con manuelcerezo.com el primer intento no respondió).
-  Reintentos con backoff, `deduplicate=Y`, y si falla del todo seguimos con
-  Certspotter y lo avisamos en la lista de fuentes.
+- **crt.sh** es la más completa pero inestable. Se consulta de dos formas a la
+  vez y basta con que responda una:
+  - Su web (`?output=json`) da 502 o 404 al momento muy a menudo, sobre todo con
+    dominios grandes. 3 intentos con backoff.
+  - Su base de datos pública (`crt.sh:5432`, usuario `guest`, base `certwatch`)
+    por TCP desde el Worker con `pg` y `nodejs_compat`. Es mucho más completa
+    (x.com: ~490 nombres frente a 28 por la web) y tarda 10-40 s, pero rechaza
+    conexiones cuando está llena (`max_client_conn`): 3 intentos. La consulta
+    agrega en el servidor (nombre + fecha del último certificado, máx. 5.000
+    filas) para que el Worker gaste poca CPU. No admite `statement_timeout` al
+    conectar; el límite de tiempo lo pone el cliente (50 s).
 - **Certspotter** (de SSLMate) es la segunda fuente. Solo devuelve
   certificados **no caducados**, así que no sirve sola: lo antiguo sale de
   crt.sh. En la prueba encontró dos subdominios recientes que crt.sh aún no
@@ -107,9 +115,6 @@ nada.
   - Si Manuel no quiere crear la cuenta, la web funciona solo con crt.sh: se
     pierden los certificados de los últimos días que crt.sh aún no ha
     indexado.
-- Plan B si crt.sh se vuelve inutilizable: su base de datos Postgres pública
-  (`crt.sh:5432`, usuario `guest`) es accesible desde un Worker con TCP
-  sockets. Más rápida, pero más compleja; no para la v1.
 - **Comodines**: un subdominio cubierto solo por `*.dominio` no aparece en CT.
   Los nombres típicos por DNS lo compensan un poco; además, si un dominio
   responde a cualquier nombre (DNS comodín), lo detectamos resolviendo un nombre
@@ -141,7 +146,7 @@ nada.
 1. Dominios enormes (`google.com`, `amazon.com`): miles de nombres y respuestas
    de crt.sh de decenas de MB. Tope de tamaño y aviso de «lista parcial».
 2. Bloqueos de IP: crt.sh o algún host puede bloquear las IPs de Workers. Se
-   verá en producción; el plan B de Postgres y la clave de Certspotter mitigan.
+   verá en producción; la base de datos de crt.sh (SUB-13) y la clave de Certspotter mitigan.
 3. Falsos «caídos»: hosts que bloquean bots o tardan más de 5 s. Lo mostramos
    con su motivo («sin respuesta en 5 s», «502») para que se entienda.
 
@@ -155,7 +160,9 @@ nada.
 - Los nombres se ordenan con el dominio primero y luego por el certificado más
   reciente. La página comprueba sola los 150 primeros, en lotes de 8 con 3 lotes
   a la vez; el resto se comprueba a petición, de 50 en 50.
-- Si crt.sh no responde, el descubrimiento se guarda solo 15 minutos en lugar
-  de 12 horas, y la página lo explica.
+- Si no responde ninguna de las dos vías de crt.sh, el descubrimiento se guarda
+  solo 15 minutos en lugar de 12 horas, y la página lo explica.
+- `gob.es`, `co.uk` o `github.io` están en la Public Suffix List y se rechazan
+  como terminaciones públicas: hay que buscar un dominio concreto bajo ellas.
 - Para excluir un dominio (y sus subdominios):
   `npx wrangler kv key put --remote --binding CACHE "v1:excl:ejemplo.com" "motivo y fecha"`.

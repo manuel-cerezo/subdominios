@@ -3,6 +3,7 @@ import type { Check, CheckResponse, DiscoverEvent, DoneEvent, SourceEvent } from
 import { MAX_CHECK_BATCH } from '../shared/types';
 import { checkName } from './check';
 import { domainChain, normalizeDomain } from './domain';
+import { fromCrtDb } from './crtdb';
 import { CRT_ATTEMPTS, fromCertspotter, fromCommonNames, fromCrt } from './sources';
 
 interface RateLimiter {
@@ -68,6 +69,7 @@ async function discover(req: Request, env: Env, url: URL, write: (e: DiscoverEve
   const emit = (e: SourceEvent) => write(e);
   const useCs = !!env.CERTSPOTTER_API_KEY;
   emit({ type: 'source', id: 'crt', state: 'wait', text: 'Esperando respuesta…', detail: `intento 1 de ${CRT_ATTEMPTS}` });
+  emit({ type: 'source', id: 'crtdb', state: 'wait', text: 'Conectando…', detail: '' });
   if (useCs) emit({ type: 'source', id: 'cs', state: 'wait', text: 'Esperando respuesta…', detail: '' });
   emit({ type: 'source', id: 'dns', state: 'wait', text: 'Probando por DNS', detail: '' });
 
@@ -80,19 +82,21 @@ async function discover(req: Request, env: Env, url: URL, write: (e: DiscoverEve
   };
   const sources = await Promise.all([
     run(fromCrt(domain, set, emit)),
+    run(fromCrtDb(domain, set, emit)),
     ...(useCs ? [run(fromCertspotter(domain, env.CERTSPOTTER_API_KEY!, set))] : []),
     run(fromCommonNames(domain, set, emit)),
   ]);
 
-  const crt = sources[0];
-  const partial = crt.state !== 'ok' || sources.some((s) => s.state === 'error');
+  // Either crt.sh source is enough: the database is the more complete one.
+  const crtOk = sources.some((s) => (s.id === 'crt' || s.id === 'crtdb') && s.state === 'ok');
+  const partial = !crtOk || sources.some((s) => s.state === 'partial');
   const done: DoneEvent = {
     type: 'done', domain, names: set.list(domain), sources, checkedAt: new Date().toISOString(), cached: false, partial,
   };
   write(done);
-  // A failed crt.sh is retried sooner; a good answer is kept 12 h.
+  // A search where crt.sh failed is retried sooner; a good answer is kept 12 h.
   await env.CACHE.put(key, JSON.stringify(done), {
-    expirationTtl: crt.state === 'ok' ? DISCOVERY_TTL : DISCOVERY_TTL_PARTIAL,
+    expirationTtl: crtOk ? DISCOVERY_TTL : DISCOVERY_TTL_PARTIAL,
   });
 }
 

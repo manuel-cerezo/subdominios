@@ -11,7 +11,7 @@ const MORE_CHECKS = 50;
 const PARALLEL_BATCHES = 3;
 const ROWS_STEP = 300;
 
-const SOURCE_LABEL: Record<SourceId, string> = { crt: 'crt.sh', cs: 'Certspotter', dns: 'Nombres típicos' };
+const SOURCE_LABEL: Record<SourceId, string> = { crt: 'crt.sh (web)', crtdb: 'crt.sh (base de datos)', cs: 'Certspotter', dns: 'Nombres típicos' };
 const STATUS_LABEL: Record<Status, string> = { ok: 'Activo', lock: 'Protegido', down: 'Caído', nodns: 'Sin DNS' };
 type Filter = 'all' | 'ok' | 'down' | 'nodns';
 const FILTERS: [Filter, string][] = [['all', 'Todos'], ['ok', 'Activos'], ['down', 'Caídos'], ['nodns', 'Sin DNS']];
@@ -368,8 +368,8 @@ function draw() {
 
   // Notes
   const notes: string[] = [];
-  const crt = sources.get('crt');
-  if (!discovering && crt && crt.state === 'error') notes.push('crt.sh no respondió, así que la lista sale de las otras fuentes y puede faltar mucho. Vuelve a probar en unos minutos.');
+  const crtFailed = ['crt', 'crtdb'].every((id) => sources.get(id as SourceId)?.state === 'error');
+  if (!discovering && crtFailed) notes.push('crt.sh no respondió, así que la lista sale de las otras fuentes y puede faltar mucho. Vuelve a probar en unos minutos.');
   else if (!discovering && partial) notes.push('Lista parcial: alguna fuente falló o respondió a medias.');
   if (!discovering && names.length > checkBudget) notes.push(`Se comprueban solos los primeros ${nf(FIRST_CHECKS)} nombres, los de certificado más reciente.`);
   $('note').textContent = notes.join(' ');

@@ -45,7 +45,7 @@
       <h2>De dónde salen los nombres</h2>
       <p>Desde 2018, cada certificado HTTPS que emite una autoridad de confianza se anota en registros públicos de <a href="https://certificate.transparency.dev/">Certificate Transparency</a>. Como cada certificado lleva los nombres que protege, esos registros son un buen inventario de los subdominios que han existido.</p>
       <ul>
-        <li><strong>crt.sh</strong> es la fuente principal: guarda el histórico completo, incluidos los certificados caducados. Falla a menudo (responde 502 o tarda mucho), así que se reintenta hasta cuatro veces.</li>
+        <li><strong>crt.sh</strong> es la fuente principal: guarda el histórico completo, incluidos los certificados caducados. Se consulta a la vez por su web y por su base de datos pública. La web falla a menudo con dominios grandes; la base de datos es más completa, pero a veces está llena y hay que reintentar. Basta con que responda una de las dos.</li>
         <li><strong>Certspotter</strong>, de SSLMate, se usa cuando está configurado. Solo tiene certificados vigentes, pero a veces ve los más recientes antes que crt.sh.</li>
         <li><strong>Nombres típicos</strong>: se preguntan al DNS 36 nombres habituales (<code>www</code>, <code>api</code>, <code>mail</code>, <code>blog</code>, <code>staging</code>…). Si el dominio responde a cualquier nombre (DNS comodín), esta prueba se omite para no llenar la lista de falsos positivos.</li>
       </ul>
@@ -65,7 +65,8 @@
       <ul>
         <li>Los subdominios que solo cubre un certificado comodín (<code>*.dominio</code>), salvo que estén entre los nombres típicos.</li>
         <li>Los que nunca han tenido certificado propio: redes internas, servicios solo por HTTP, nombres que solo existen en el DNS.</li>
-        <li>En dominios enormes, la respuesta de crt.sh se corta a unos 4 MB y la lista se marca como parcial. Se comprueban solos los 150 nombres con el certificado más reciente; el resto se comprueba a petición, de 50 en 50.</li>
+        <li>En dominios enormes se leen como mucho 5.000 nombres de la base de datos de crt.sh (y unos 4 MB de su web), y la lista se marca como parcial. Se comprueban solos los 150 nombres con el certificado más reciente; el resto se comprueba a petición, de 50 en 50.</li>
+        <li>Las terminaciones públicas como <code>gob.es</code>, <code>co.uk</code> o <code>github.io</code> no se pueden buscar enteras: busca un dominio concreto, como <code>sede.gob.es</code>.</li>
       </ul>
 
       <h2>Uso responsable</h2>
