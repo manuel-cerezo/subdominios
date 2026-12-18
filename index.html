@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Subdominios: todos los subdominios conocidos de un dominio</title>
+  <meta name="description" content="Escribe un dominio y mira sus subdominios conocidos según los registros públicos de certificados, si siguen activos, su título y dónde están alojados.">
+  <link rel="canonical" href="https://subdominios.manuelcerezo.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Subdominios">
+  <meta property="og:url" content="https://subdominios.manuelcerezo.com/">
+  <meta property="og:title" content="Subdominios">
+  <meta property="og:description" content="Escribe un dominio y mira todos sus subdominios conocidos, si siguen vivos y dónde están alojados.">
+  <meta property="og:image" content="https://subdominios.manuelcerezo.com/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#fcfcfa" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121316" media="(prefers-color-scheme: dark)">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>try{var t=localStorage.getItem('sub-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<div class="app">
+<div class="wrap">
+
+  <aside>
+    <div>
+      <a class="brand" href="/"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="4" cy="4" r="2.2" fill="currentColor" stroke="none"/><path d="M4 6.5v8M4 9.5h5M4 14.5h5" stroke-linecap="round"/><circle cx="12" cy="9.5" r="1.9"/><circle cx="12" cy="14.5" r="1.9"/></svg>subdominios</a>
+      <h1>Escribe un dominio y mira todos los subdominios que se conocen de él, si siguen vivos y dónde están alojados.</h1>
+    </div>
+    <dl>
+      <div><dt>De dónde salen</dt><dd>De los registros públicos de Certificate Transparency: cada certificado HTTPS que se emite queda anotado con sus nombres. Además probamos 36 nombres típicos como <code>api</code> o <code>mail</code> por DNS.</dd></div>
+      <div><dt>Qué comprobamos</dt><dd>Si el nombre resuelve en DNS, qué código HTTP devuelve, el título de la página y, cuando se nota, quién la aloja. Una sola petición por subdominio.</dd></div>
+      <div><dt>Lo que no verás</dt><dd>Los subdominios que solo cubre un certificado comodín (<code>*.dominio</code>) ni los que nunca han tenido certificado propio. Es una lista de lo conocido, no de todo lo que existe.</dd></div>
+      <div><dt>Uso responsable</dt><dd>Solo fuentes públicas y una visita HTTP normal. Sin escaneo de puertos ni fuerza bruta. Hay un límite de búsquedas por persona y los resultados se guardan unas horas.</dd></div>
+    </dl>
+    <div class="links">
+      <a class="u" href="/como-funciona/">Cómo funciona</a>
+      <a class="u" href="/como-funciona/#api">API</a>
+      <a class="u" href="https://manuelcerezo.com">manuelcerezo.com ↗</a>
+    </div>
+    <div class="theme" aria-label="Tema">
+      <button class="tab" type="button" data-th="" aria-pressed="true">Auto</button>
+      <button class="tab" type="button" data-th="light" aria-pressed="false">Claro</button>
+      <button class="tab" type="button" data-th="dark" aria-pressed="false">Oscuro</button>
+    </div>
+  </aside>
+
+  <main>
+    <a class="brand brand-m" href="/"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="4" cy="4" r="2.2" fill="currentColor" stroke="none"/><path d="M4 6.5v8M4 9.5h5M4 14.5h5" stroke-linecap="round"/><circle cx="12" cy="9.5" r="1.9"/><circle cx="12" cy="14.5" r="1.9"/></svg>subdominios</a>
+
+    <form id="f" role="search" autocomplete="off" action="/">
+      <label class="field" for="q"><span class="pre" aria-hidden="true">*.</span><input id="q" name="d" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="dominio.com" aria-label="Dominio" required></label>
+      <button class="go" id="go" type="submit">Buscar <kbd aria-hidden="true">↵</kbd></button>
+    </form>
+    <p class="hint" id="hint">Prueba con <a class="u" href="/?d=manuelcerezo.com">manuelcerezo.com</a><a class="u" href="/?d=wikipedia.org">wikipedia.org</a><a class="u" href="/?d=gob.es">gob.es</a></p>
+
+    <section id="home" class="tree" aria-label="Ejemplo de resultado">
+      <p>Así se ve un dominio por dentro</p>
+<ol class="tl"><li class="r">manuelcerezo.com</li>
+<li><span class="g">├──</span><span class="s">www</span><span>activo · 301</span></li>
+<li><span class="g">├──</span><span class="s">opendata</span><span>activo · 200 · Cloudflare</span></li>
+<li><span class="g">├──</span><span class="s">elecciones</span><span>activo · 200 · Cloudflare</span></li>
+<li><span class="g">├──</span><span class="s">lifeos</span><span>protegido · 401</span></li>
+<li><span class="g">├──</span><span class="">blog</span><span>sin DNS · último certificado 2024</span></li>
+<li><span class="g">└──</span><span class="">obsidian</span><span>sin DNS · último certificado 2025</span></li>
+</ol>
+    </section>
+
+    <section id="res" hidden>
+      <div class="head">
+        <h2 id="dom"></h2>
+        <p class="meta" id="meta" aria-live="polite"></p>
+      </div>
+      <ul class="src" id="src"></ul>
+      <div id="err" class="alert" hidden role="alert"></div>
+      <div id="body">
+        <div id="strip" class="strip" aria-hidden="true"></div>
+        <div class="tools">
+          <div class="filters" id="filters" aria-label="Filtrar por estado"></div>
+          <div class="export">
+            <label class="find" for="fq"><input id="fq" type="search" placeholder="Filtrar nombres" aria-label="Filtrar nombres"></label>
+            <span>Exportar</span><button class="u" type="button" data-x="csv">CSV</button><button class="u" type="button" data-x="json">JSON</button><button class="u" type="button" data-x="copy">Copiar lista</button>
+          </div>
+        </div>
+        <div class="list" id="list" role="table" aria-label="Subdominios"></div>
+        <div class="more" id="more"></div>
+        <div class="notes">
+          <p id="note"></p>
+          <p>«Protegido» significa que responde pero pide iniciar sesión (401, 403 o una pantalla de acceso). Las fechas son del certificado más reciente visto para ese nombre; los encontrados solo por DNS no tienen fecha.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+</div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
