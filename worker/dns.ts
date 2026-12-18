@@ -32,16 +32,50 @@ export async function doh(name: string, type: 'A' | 'AAAA' = 'A', ms = 4000): Pr
   }
 }
 
-export const cnames = (r: DnsResult) => r.answers.filter((a) => a.type === DNS_CNAME).map((a) => a.data.replace(/\.$/, '').toLowerCase());
-export const addresses = (r: DnsResult) => r.answers.filter((a) => a.type === DNS_A || a.type === DNS_AAAA).map((a) => a.data);
+export const cnames = (r: DnsResult) =>
+  r.answers.filter((a) => a.type === DNS_CNAME).map((a) => a.data.replace(/\.$/, '').toLowerCase());
+export const addresses = (r: DnsResult) =>
+  r.answers.filter((a) => a.type === DNS_A || a.type === DNS_AAAA).map((a) => a.data);
 
 /**
  * Common names tried over DNS. Kept short on purpose: this is a light check,
  * not brute force, and it must fit the 50 subrequests of the free plan.
  */
 export const COMMON_NAMES = [
-  'www', 'api', 'app', 'admin', 'blog', 'mail', 'webmail', 'smtp', 'imap', 'autodiscover',
-  'vpn', 'remote', 'dev', 'staging', 'test', 'beta', 'demo', 'docs', 'help', 'support',
-  'status', 'shop', 'store', 'cdn', 'static', 'assets', 'media', 'portal', 'dashboard', 'auth',
-  'login', 'sso', 'git', 'intranet', 'm', 'old',
+  'www',
+  'api',
+  'app',
+  'admin',
+  'blog',
+  'mail',
+  'webmail',
+  'smtp',
+  'imap',
+  'autodiscover',
+  'vpn',
+  'remote',
+  'dev',
+  'staging',
+  'test',
+  'beta',
+  'demo',
+  'docs',
+  'help',
+  'support',
+  'status',
+  'shop',
+  'store',
+  'cdn',
+  'static',
+  'assets',
+  'media',
+  'portal',
+  'dashboard',
+  'auth',
+  'login',
+  'sso',
+  'git',
+  'intranet',
+  'm',
+  'old',
 ];

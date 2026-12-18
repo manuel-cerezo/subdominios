@@ -24,7 +24,18 @@ describe('normalizeDomain', () => {
     expect(ok('españa.es')).toBe('xn--espaa-rta.es');
   });
   it('rejects IPs, public suffixes and made-up TLDs', () => {
-    for (const bad of ['', '1.2.3.4', 'co.uk', 'github.io', 'com', 'localhost', 'ejemplo.test', 'ejemplo.internal', 'eje mplo.com', '[::1]']) {
+    for (const bad of [
+      '',
+      '1.2.3.4',
+      'co.uk',
+      'github.io',
+      'com',
+      'localhost',
+      'ejemplo.test',
+      'ejemplo.internal',
+      'eje mplo.com',
+      '[::1]',
+    ]) {
       expect(normalizeDomain(bad).ok, bad).toBe(false);
     }
   });

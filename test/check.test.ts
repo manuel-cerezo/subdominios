@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { classify, describeRedirect, extractTitle } from '../worker/check';
+import { classify, describeRedirect, extractTitle } from '../worker/probe';
 import { detectHost } from '../worker/hosting';
 
 const h = (o: Record<string, string>) => new Headers(o);
 
 describe('extractTitle', () => {
   it('tidies whitespace and entities', () => {
-    expect(extractTitle('<html><head><title>\n  OpenData &amp; m&aacute;s &#8212; hola  </title>')).toBe('OpenData & m&aacute;s — hola');
+    expect(extractTitle('<html><head><title>\n  OpenData &amp; m&aacute;s &#8212; hola  </title>')).toBe(
+      'OpenData & m&aacute;s — hola',
+    );
     expect(extractTitle('<TITLE lang="es">Hola</TITLE>')).toBe('Hola');
     expect(extractTitle('<p>sin título</p>')).toBe('');
     expect(extractTitle(`<title>${'a'.repeat(300)}</title>`)).toHaveLength(140);

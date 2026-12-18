@@ -26,7 +26,11 @@ export async function fetchWithTimeout(url: string, init: RequestInit, ms: numbe
  * Reads at most `max` bytes of a body as text and cancels the rest.
  * `truncated` says whether there was more. Gives up reading after `ms`.
  */
-export async function readCapped(res: Response, max: number, ms = 20000): Promise<{ text: string; truncated: boolean }> {
+export async function readCapped(
+  res: Response,
+  max: number,
+  ms = 20000,
+): Promise<{ text: string; truncated: boolean }> {
   if (!res.body) return { text: '', truncated: false };
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];

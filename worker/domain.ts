@@ -31,7 +31,8 @@ export function normalizeDomain(input: string): DomainResult {
   const p = parse(host, { allowPrivateDomains: true });
   if (p.isIp) return bad('Escribe un dominio, no una dirección IP.');
   if (!p.isIcann && !p.isPrivate) return bad('Ese dominio no tiene una terminación pública conocida.');
-  if (!p.domain) return bad(`«${host}» es una terminación pública, no un dominio. Prueba con uno que termine en .${host}.`);
+  if (!p.domain)
+    return bad(`«${host}» es una terminación pública, no un dominio. Prueba con uno que termine en .${host}.`);
 
   if (p.subdomain === 'www') host = p.domain;
   return { ok: true, domain: host };

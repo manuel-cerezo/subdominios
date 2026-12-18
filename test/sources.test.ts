@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { cleanName, NameSet } from '../shared/names';
-import { parseCertspotter, parseCrt } from '../worker/sources';
+import { parseCertspotter } from '../worker/sources/certspotter';
+import { parseCrt } from '../worker/sources/crt';
+import { addRows } from '../worker/sources/crtdb';
 import crt from './fixtures/crt-manuelcerezo.json';
 
 describe('cleanName', () => {
@@ -57,7 +59,11 @@ describe('parseCrt', () => {
 describe('parseCertspotter and merging', () => {
   it('merges sources and orders by newest certificate, domain first', () => {
     const set = new NameSet();
-    parseCrt(JSON.stringify([{ name_value: 'old.ejemplo.com', not_before: '2022-01-01T00:00:00' }]), 'ejemplo.com', set);
+    parseCrt(
+      JSON.stringify([{ name_value: 'old.ejemplo.com', not_before: '2022-01-01T00:00:00' }]),
+      'ejemplo.com',
+      set,
+    );
     parseCertspotter(
       [
         { dns_names: ['ejemplo.com', 'new.ejemplo.com', '*.ejemplo.com'], not_before: '2026-12-01T00:00:00Z' },
@@ -77,8 +83,7 @@ describe('parseCertspotter and merging', () => {
 });
 
 describe('crt.sh database rows', () => {
-  it('keeps real names with their dates and drops wildcards', async () => {
-    const { addRows } = await import('../worker/crtdb');
+  it('keeps real names with their dates and drops wildcards', () => {
     const set = new NameSet();
     const n = addRows(
       [

@@ -1,7 +1,9 @@
 import './style.css';
 import { exportFileName, toCSV, toJSON, type ExportRow } from '../shared/export';
-import type { Check, CheckResponse, DiscoverEvent, Name, SourceEvent, SourceId, Status } from '../shared/types';
+import type { Check, DiscoverEvent, Name, SourceEvent, SourceId, Status } from '../shared/types';
 import { MAX_CHECK_BATCH } from '../shared/types';
+import * as api from './api';
+import { initTheme } from './theme';
 
 // ---------------------------------------------------------------- settings
 
@@ -10,11 +12,23 @@ const FIRST_CHECKS = 150;
 const MORE_CHECKS = 50;
 const PARALLEL_BATCHES = 3;
 const ROWS_STEP = 300;
+/** Pause after the Worker says too many checks (429). */
+const RATE_PAUSE = 30_000;
 
-const SOURCE_LABEL: Record<SourceId, string> = { crt: 'crt.sh (web)', crtdb: 'crt.sh (base de datos)', cs: 'Certspotter', dns: 'Nombres típicos' };
+const SOURCE_LABEL: Record<SourceId, string> = {
+  crt: 'crt.sh (web)',
+  crtdb: 'crt.sh (base de datos)',
+  cs: 'Certspotter',
+  dns: 'Nombres típicos',
+};
 const STATUS_LABEL: Record<Status, string> = { ok: 'Activo', lock: 'Protegido', down: 'Caído', nodns: 'Sin DNS' };
 type Filter = 'all' | 'ok' | 'down' | 'nodns';
-const FILTERS: [Filter, string][] = [['all', 'Todos'], ['ok', 'Activos'], ['down', 'Caídos'], ['nodns', 'Sin DNS']];
+const FILTERS: [Filter, string][] = [
+  ['all', 'Todos'],
+  ['ok', 'Activos'],
+  ['down', 'Caídos'],
+  ['nodns', 'Sin DNS'],
+];
 
 // ---------------------------------------------------------------- state
 
@@ -42,10 +56,17 @@ let shownBefore = new Set<string>();
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: unknown) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+  );
 const nf = (n: number) => n.toLocaleString('es-ES');
 const fmtDate = (d: string | null) =>
-  d ? new Date(d + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '') : '';
+  d
+    ? new Date(d + 'T12:00:00')
+        .toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
+        .replace('.', '')
+    : '';
 const group = (c: Check): Exclude<Filter, 'all'> => (c.status === 'lock' ? 'ok' : c.status);
 
 function ago(iso: string): string {
@@ -130,7 +151,7 @@ async function search(input: string, fresh = false) {
 
   let res: Response;
   try {
-    res = await fetch(`/api/discover?d=${encodeURIComponent(domain)}${fresh ? '&fresh=1' : ''}`, { signal: ctrl.signal });
+    res = await api.discover(domain, fresh, ctrl.signal);
   } catch {
     if (!ctrl.signal.aborted) showError('No se pudo conectar.', 'Comprueba tu conexión y vuelve a probar.');
     return;
@@ -140,26 +161,17 @@ async function search(input: string, fresh = false) {
     return;
   }
 
-  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '';
   let finished = false;
   try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buf += value;
-      let nl: number;
-      while ((nl = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, nl).trim();
-        buf = buf.slice(nl + 1);
-        if (line && onEvent(JSON.parse(line) as DiscoverEvent)) finished = true;
-      }
-    }
+    await api.readEvents(res.body, (e) => {
+      if (onEvent(e)) finished = true;
+    });
   } catch {
     if (ctrl.signal.aborted) return;
   }
   if (run !== ctrl) return;
-  if (!finished) showError('La conexión se cortó a medias.', 'Vuelve a probar: lo que ya se encontró queda guardado unos minutos.');
+  if (!finished)
+    showError('La conexión se cortó a medias.', 'Vuelve a probar: lo que ya se encontró queda guardado unos minutos.');
 }
 
 /** Returns true when the event closes the search (done or error). */
@@ -188,7 +200,13 @@ function onEvent(e: DiscoverEvent): boolean {
       return true;
     case 'error':
       showError(
-        e.code === 'invalid' ? 'Ese dominio no vale.' : e.code === 'rate' ? 'Demasiadas búsquedas.' : e.code === 'excluded' ? 'Dominio excluido.' : 'Algo ha fallado.',
+        e.code === 'invalid'
+          ? 'Ese dominio no vale.'
+          : e.code === 'rate'
+            ? 'Demasiadas búsquedas.'
+            : e.code === 'excluded'
+              ? 'Dominio excluido.'
+              : 'Algo ha fallado.',
         e.message,
       );
       return true;
@@ -224,21 +242,16 @@ async function checkBatch(batch: string[], ctrl: AbortController) {
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     if (run !== ctrl) return;
     try {
-      const res = await fetch('/api/check', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ d: domain, names: batch, fresh: freshChecks }),
-        signal: ctrl.signal,
-      });
-      if (res.status === 429) {
-        pausedUntil = Date.now() + 30_000;
+      const answer = await api.check(domain, batch, freshChecks, ctrl.signal);
+      if (answer.kind === 'rate') {
+        // The Worker allows 60 checks a minute per IP: wait and try the same batch again.
+        pausedUntil = Date.now() + RATE_PAUSE;
         render();
         continue;
       }
-      if (!res.ok) break;
-      const { results } = (await res.json()) as CheckResponse;
+      if (answer.kind === 'failed') break;
       if (run !== ctrl) return;
-      for (const r of results) checks.set(r.name, r);
+      for (const r of answer.results) checks.set(r.name, r);
       break;
     } catch {
       if (ctrl.signal.aborted) return;
@@ -298,7 +311,8 @@ function rowHTML(n: Name): string {
 
 function drawSources() {
   const rows = [...sources.values()].map(
-    (s) => `<li class="${s.state}"><span>${SOURCE_LABEL[s.id]}</span><span>${esc(s.text)}</span><span>${esc(s.detail)}</span></li>`,
+    (s) =>
+      `<li class="${s.state}"><span>${SOURCE_LABEL[s.id]}</span><span>${esc(s.text)}</span><span>${esc(s.detail)}</span></li>`,
   );
   const checking = queued.size > 0;
   if (checking) {
@@ -315,14 +329,17 @@ function draw() {
   if (!domain || $('res').hidden) return;
   const c = counts();
   const busy = discovering || queued.size > 0;
-  $('dom').innerHTML = `${esc(domain)}<small>${discovering ? 'buscando…' : `${nf(c.all)} ${c.all === 1 ? 'subdominio' : 'subdominios'}`}</small>`;
+  $('dom').innerHTML =
+    `${esc(domain)}<small>${discovering ? 'buscando…' : `${nf(c.all)} ${c.all === 1 ? 'subdominio' : 'subdominios'}`}</small>`;
 
   if (discovering) {
     $('meta').textContent = 'Leyendo los registros de certificados. Los resultados aparecen a medida que llegan.';
   } else if ($('err').hidden) {
     const parts = [`${nf(c.ok)} activos, ${nf(c.down)} caídos y ${nf(c.nodns)} sin DNS`];
     if (checkedAt) parts.push(`buscado ${ago(checkedAt)}${cached ? ' (guardado)' : ''}`);
-    $('meta').innerHTML = esc(parts.join(' · ')) + (busy ? ' · comprobando…' : ` · <button class="u" type="button" id="again">Volver a comprobar</button>`);
+    $('meta').innerHTML =
+      esc(parts.join(' · ')) +
+      (busy ? ' · comprobando…' : ` · <button class="u" type="button" id="again">Volver a comprobar</button>`);
   } else {
     $('meta').textContent = '';
   }
@@ -343,7 +360,8 @@ function draw() {
 
   // Filters
   $('filters').innerHTML = FILTERS.map(
-    ([k, l]) => `<button class="tab" type="button" data-f="${k}" aria-pressed="${filter === k}">${l} <b>${nf(c[k])}</b></button>`,
+    ([k, l]) =>
+      `<button class="tab" type="button" data-f="${k}" aria-pressed="${filter === k}">${l} <b>${nf(c[k])}</b></button>`,
   ).join('');
 
   // List
@@ -354,24 +372,35 @@ function draw() {
   else if (discovering && !names.length) body = '';
   else if (!names.length) body = `<div class="empty">No hay ningún subdominio conocido para ${esc(domain)}.</div>`;
   else if (query) body = `<div class="empty">Ningún nombre contiene «${esc(query)}».</div>`;
-  else if (filter === 'down') body = `<div class="empty">Ningún subdominio caído${busy ? ' de momento' : ''}. Todos los que resuelven responden.</div>`;
+  else if (filter === 'down')
+    body = `<div class="empty">Ningún subdominio caído${busy ? ' de momento' : ''}. Todos los que resuelven responden.</div>`;
   else body = `<div class="empty">Ninguno en este estado${busy ? ' de momento' : ''}.</div>`;
   $('list').innerHTML = th + body;
   for (const n of vis.slice(0, rowsShown)) shownBefore.add(n.name);
 
   // More
   const more: string[] = [];
-  if (vis.length > rowsShown) more.push(`<button class="u" type="button" id="more-rows">Mostrar ${nf(Math.min(ROWS_STEP, vis.length - rowsShown))} más (de ${nf(vis.length)})</button>`);
+  if (vis.length > rowsShown)
+    more.push(
+      `<button class="u" type="button" id="more-rows">Mostrar ${nf(Math.min(ROWS_STEP, vis.length - rowsShown))} más (de ${nf(vis.length)})</button>`,
+    );
   const unchecked = names.filter((n) => !checks.has(n.name) && !queued.has(n.name)).length;
-  if (!discovering && unchecked) more.push(`<span>${nf(unchecked)} sin comprobar</span><button class="u" type="button" id="more-checks">Comprobar ${nf(Math.min(MORE_CHECKS, unchecked))} más</button>`);
+  if (!discovering && unchecked)
+    more.push(
+      `<span>${nf(unchecked)} sin comprobar</span><button class="u" type="button" id="more-checks">Comprobar ${nf(Math.min(MORE_CHECKS, unchecked))} más</button>`,
+    );
   $('more').innerHTML = more.join('');
 
   // Notes
   const notes: string[] = [];
   const crtFailed = ['crt', 'crtdb'].every((id) => sources.get(id as SourceId)?.state === 'error');
-  if (!discovering && crtFailed) notes.push('crt.sh no respondió, así que la lista sale de las otras fuentes y puede faltar mucho. Vuelve a probar en unos minutos.');
+  if (!discovering && crtFailed)
+    notes.push(
+      'crt.sh no respondió, así que la lista sale de las otras fuentes y puede faltar mucho. Vuelve a probar en unos minutos.',
+    );
   else if (!discovering && partial) notes.push('Lista parcial: alguna fuente falló o respondió a medias.');
-  if (!discovering && names.length > checkBudget) notes.push(`Se comprueban solos los primeros ${nf(FIRST_CHECKS)} nombres, los de certificado más reciente.`);
+  if (!discovering && names.length > checkBudget)
+    notes.push(`Se comprueban solos los primeros ${nf(FIRST_CHECKS)} nombres, los de certificado más reciente.`);
   $('note').textContent = notes.join(' ');
 }
 
@@ -408,7 +437,11 @@ async function doExport(kind: string) {
     download('﻿' + toCSV(rows), exportFileName(domain, 'csv'), 'text/csv;charset=utf-8');
     toast(`CSV con ${nf(rows.length)} filas`);
   } else if (kind === 'json') {
-    download(toJSON(domain, checkedAt || new Date().toISOString(), rows), exportFileName(domain, 'json'), 'application/json');
+    download(
+      toJSON(domain, checkedAt || new Date().toISOString(), rows),
+      exportFileName(domain, 'json'),
+      'application/json',
+    );
     toast(`JSON con ${nf(rows.length)} filas`);
   } else {
     try {
@@ -418,22 +451,6 @@ async function doExport(kind: string) {
       toast('No se pudo copiar');
     }
   }
-}
-
-// ---------------------------------------------------------------- theme
-
-function setTheme(t: string, save = true) {
-  if (t) document.documentElement.dataset.theme = t;
-  else delete document.documentElement.dataset.theme;
-  if (save) {
-    try {
-      if (t) localStorage.setItem('sub-theme', t);
-      else localStorage.removeItem('sub-theme');
-    } catch {
-      /* private mode */
-    }
-  }
-  document.querySelectorAll<HTMLButtonElement>('[data-th]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.th === t)));
 }
 
 // ---------------------------------------------------------------- events
@@ -474,13 +491,16 @@ document.addEventListener('click', (e) => {
     rowsShown = ROWS_STEP;
     render();
   } else if (b.dataset.x) void doExport(b.dataset.x);
-  else if (b.dataset.th !== undefined) setTheme(b.dataset.th);
   else if (b.id === 'again') void search(domain, true);
   else if (b.id === 'more-rows') {
     rowsShown += ROWS_STEP;
     render();
   } else if (b.id === 'more-checks') {
-    checkBudget = Math.max(checkBudget, names.findIndex((n) => !checks.has(n.name) && !queued.has(n.name))) + MORE_CHECKS;
+    checkBudget =
+      Math.max(
+        checkBudget,
+        names.findIndex((n) => !checks.has(n.name) && !queued.has(n.name)),
+      ) + MORE_CHECKS;
     queueChecks();
     render();
   }
@@ -490,11 +510,5 @@ addEventListener('popstate', fromUrl);
 // Keep "buscado hace N min" honest while the page stays open.
 setInterval(() => !discovering && render(), 60_000);
 
-let saved = '';
-try {
-  saved = localStorage.getItem('sub-theme') ?? '';
-} catch {
-  /* private mode */
-}
-setTheme(saved, false);
+initTheme();
 fromUrl();

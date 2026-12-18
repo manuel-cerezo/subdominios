@@ -30,7 +30,8 @@ export function describeRedirect(location: string, from: string): string {
   try {
     const u = new URL(location, from);
     const f = new URL(from);
-    if (u.host === f.host && u.protocol !== f.protocol && u.pathname === f.pathname) return `→ ${u.protocol.replace(':', '')}`;
+    if (u.host === f.host && u.protocol !== f.protocol && u.pathname === f.pathname)
+      return `→ ${u.protocol.replace(':', '')}`;
     const path = u.pathname === '/' ? '' : u.pathname;
     return `→ ${u.host}${path}`;
   } catch {
@@ -47,7 +48,11 @@ export function classify(code: number, location: string): Check['status'] {
 }
 
 async function probe(url: string, ms: number): Promise<Response> {
-  return fetchWithTimeout(url, { redirect: 'manual', headers: { 'user-agent': USER_AGENT, accept: 'text/html,*/*;q=0.8' } }, ms);
+  return fetchWithTimeout(
+    url,
+    { redirect: 'manual', headers: { 'user-agent': USER_AGENT, accept: 'text/html,*/*;q=0.8' } },
+    ms,
+  );
 }
 
 /** DNS + one GET to the root of `name`. Never follows redirects, never reads more than 64 KB. */
