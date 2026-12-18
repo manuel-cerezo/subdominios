@@ -1,13 +1,13 @@
 # Approach técnico
 
-Plan de la primera versión.
+Cómo está hecha la primera versión.
 
 **Decidido (18/12/2026)**: diseño de la [maqueta](../maqueta/index.html)
-aprobado, dominio **subdominios.manuelcerezo.com**, plan **gratuito** de Workers
-y repo privado.
+aprobado, dominio **subdominios.manuelcerezo.com**, plan **gratuito** de Workers,
+repo privado y nombres típicos activados por defecto.
 
-**Pendiente**: la clave gratuita de Certspotter (ver «Fuentes») y si los nombres
-típicos van activados por defecto.
+**Pendiente**: la clave gratuita de Certspotter (ver «Fuentes»). Sin ella la web
+funciona solo con crt.sh y los nombres típicos.
 
 ## En una frase
 
@@ -25,7 +25,7 @@ de datos al principio.
 | Servidor | Cloudflare Worker con `assets` (un `wrangler.jsonc`) | Un solo despliegue para estáticos y API, como manuelcerezo.com. Workers Builds despliega en cada push a `main`. |
 | Caché | Cache API (por PoP) + KV (global) | Cache API es gratis y sin límite de escrituras; KV guarda el descubrimiento de cada dominio para que la siguiente búsqueda desde cualquier sitio sea instantánea. |
 | Límite de uso | Binding de Rate Limiting de Workers | Por IP, sin estado propio que mantener. |
-| Tests | Vitest + `@cloudflare/vitest-pool-workers` | Los parsers (crt.sh, Certspotter, detección de alojamiento) son funciones puras con fixtures reales. |
+| Tests | Vitest | Los parsers (crt.sh, Certspotter, títulos, detección de alojamiento, CSV) son funciones puras y se prueban con respuestas reales guardadas en `test/fixtures/`. |
 | Dominio | Normalización con `tldts` (Public Suffix List) | Para rechazar sufijos públicos (`co.uk`, `github.io`) y convertir IDN a punycode. |
 
 D1 solo si más adelante queremos historial (cuándo apareció cada subdominio) o
@@ -39,13 +39,13 @@ navegador                         Worker                              fuera
 GET /                    ──▶  assets estáticos
 GET /api/discover?d=X    ──▶  ¿KV v1:disc:X fresco (< 12 h)?  ── sí ─▶ devuelve
    (respuesta NDJSON,          no ▼
-    una línea por evento)      crt.sh  (3 intentos, 20 s, backoff)  ──▶ crt.sh
-                               Certspotter (en paralelo)            ──▶ api.certspotter.com
-                               nombres típicos (40, opcional)       ──▶ cloudflare-dns.com
+    una línea por evento)      crt.sh  (4 intentos, 20-25 s, backoff)──▶ crt.sh
+                               Certspotter (solo con clave)         ──▶ api.certspotter.com
+                               dominio + 36 nombres típicos         ──▶ cloudflare-dns.com
                                une, quita comodines y duplicados,
                                fecha del último certificado
                                guarda en KV, emite {"done":…}
-POST /api/check {names≤10} ──▶ por nombre, en paralelo:
+POST /api/check {names≤8}  ──▶ por nombre, en paralelo:
    (el navegador lo llama        DoH tipo A (trae la cadena CNAME)  ──▶ cloudflare-dns.com
     por lotes hasta acabar)      GET https://nombre/ (5 s, sin seguir
                                  redirecciones, lee ≤ 64 KB)        ──▶ el subdominio
@@ -73,7 +73,7 @@ POST /api/check {names≤10} ──▶ por nombre, en paralelo:
 
 | Límite (plan gratuito) | Valor | Cómo lo respetamos |
 | --- | --- | --- |
-| Subpeticiones por invocación | 50 | Descubrimiento: 2 fuentes + 40 DoH = 42. Comprobación: lotes de 10 nombres × (1 DoH + 1 GET) = 20. |
+| Subpeticiones por invocación | 50 | Descubrimiento: 4 intentos de crt.sh + 1 Certspotter + 38 DoH (comodín, dominio y 36 nombres) = 43. Comprobación: lotes de 8 nombres × hasta 4 (DoH A, DoH AAAA, HTTPS, HTTP) = 32. |
 | CPU por invocación | 10 ms | Es CPU, no tiempo de espera: esperar a crt.sh no cuenta. Lo caro es parsear JSON enorme de crt.sh en dominios grandes; ponemos tope de tamaño (≈ 15 MB) y, si se pasa, usamos solo Certspotter y lo decimos. |
 | Peticiones al Worker | 100.000/día | Una búsqueda ≈ 1 discover + N/10 checks; ~10.000 búsquedas al día. Los estáticos no cuentan. |
 | KV | 100.000 lecturas y 1.000 escrituras al día | 1 escritura por dominio nuevo al día; las comprobaciones van a Cache API, que no tiene límite. |
@@ -144,3 +144,18 @@ nada.
    verá en producción; el plan B de Postgres y la clave de Certspotter mitigan.
 3. Falsos «caídos»: hosts que bloquean bots o tardan más de 5 s. Lo mostramos
    con su motivo («sin respuesta en 5 s», «502») para que se entienda.
+
+## Detalles de la implementación
+
+- `wrangler.jsonc` activa `global_fetch_strictly_public`: sin esa opción, un
+  `fetch()` del Worker a otro nombre de manuelcerezo.com se saltaría su Worker y
+  la comprobación de esos sitios saldría mal.
+- La respuesta de crt.sh se lee como mucho hasta 4 MB. Si se corta, se leen los
+  registros completos que hayan llegado y la lista se marca como parcial.
+- Los nombres se ordenan con el dominio primero y luego por el certificado más
+  reciente. La página comprueba sola los 150 primeros, en lotes de 8 con 3 lotes
+  a la vez; el resto se comprueba a petición, de 50 en 50.
+- Si crt.sh no responde, el descubrimiento se guarda solo 15 minutos en lugar
+  de 12 horas, y la página lo explica.
+- Para excluir un dominio (y sus subdominios):
+  `npx wrangler kv key put --remote --binding CACHE "v1:excl:ejemplo.com" "motivo y fecha"`.

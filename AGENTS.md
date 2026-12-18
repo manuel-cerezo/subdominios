@@ -41,7 +41,7 @@ Estas instrucciones se aplican a todo el repositorio. Lee `README.md` y
 ### Publicar los cambios
 
 - Trabajar en una tarea del tablero autoriza a completar sus cambios, validarlos, hacer commit y subirlos directamente a `origin/main`, sin pedir otra confirmación a Manuel. Esto vale también en sesiones iterativas. Solo retén los cambios si Manuel lo pide expresamente.
-  - La subida incluye el despliegue automático del repo (Workers Builds en Cloudflare, en cada push a `main`, una vez configurado). Un despliegue manual o una operación destructiva fuera del alcance de la tarea requiere autorización específica.
+  - La subida incluye el despliegue del repo: hoy manual con `npm run deploy` (ver «Convenciones»); cuando se conecte Workers Builds, automático en cada push a `main`. Un despliegue manual o una operación destructiva fuera del alcance de la tarea requiere autorización específica.
 - Commits centrados en la tarea, con formato Conventional Commits y su id de Kanvas (p. ej. `(SUB-12)`). Incluye solo sus cambios; conserva el trabajo local ajeno y nunca hagas force-push.
 - Tras validar y confirmar la subida, `finish ID -m "..."` con un resumen, las comprobaciones realizadas y el commit publicado. Si hay un bloqueo, documéntalo con `note` o `pause` y no la des por terminada.
 - Sube el tablero una sola vez por tarea: al hacer `finish`, `pause` o `ask`, un único commit y push del repo kanvas (`git -C <ruta de kanvas> add tareas/kanvas.json`, commit y push). No hagas push tras un `start`, `note` o `propose` sueltos: esos cambios se suben con el siguiente cierre, o al final de la sesión si quedan pendientes.
@@ -58,5 +58,7 @@ Estas instrucciones se aplican a todo el repositorio. Lee `README.md` y
 ## Convenciones
 
 - Interfaz y textos en español, con el tono de la maqueta: frases cortas, concretas, sin adjetivos de marketing.
-- Arquitectura prevista: Vite + TypeScript sin framework para la interfaz y un único Cloudflare Worker con assets estáticos para la API (ver `docs/approach.md`). No uses Next.js.
+- Arquitectura: Vite + TypeScript sin framework para la interfaz y un único Cloudflare Worker con assets estáticos para la API (ver `docs/approach.md`). No uses Next.js.
+- Antes de subir, `npm run check` (typecheck, tests y build) debe pasar. Si tocas el Worker, prueba también con `npm run dev:api` contra un dominio real.
+- El despliegue es manual con `npm run deploy` mientras no esté conectado Workers Builds.
 - La maqueta (`maqueta/index.html`) es la referencia de diseño: colores, tipografías, estados y comportamiento en móvil.

@@ -24,12 +24,27 @@ pasiva (sin escaneo de puertos) con límite de búsquedas por persona.
 
 ## Estado
 
-Diseño aprobado; falta construirlo. Se publicará en
-**subdominios.manuelcerezo.com**. Hay una [maqueta estática](maqueta/index.html)
-(ábrela en el navegador; la barra de arriba cambia de vista, de datos, de tema y
-de ancho) y un [approach técnico](docs/approach.md) con la arquitectura prevista:
-Vite + TypeScript y un Cloudflare Worker con assets estáticos y caché en KV, en
-el plan gratuito.
+En producción en **https://subdominios.manuelcerezo.com**. La arquitectura,
+los límites y los riesgos están en el [approach técnico](docs/approach.md). La
+[maqueta](maqueta/index.html) aprobada sigue siendo la referencia de diseño.
+
+## Desarrollo
+
+Vite + TypeScript sin framework para la página (`index.html`, `src/`,
+`como-funciona/`) y un único Cloudflare Worker (`worker/`) que sirve los
+estáticos de `dist/` y la API en `/api/*`. El código común está en `shared/`.
+
+```bash
+npm install
+npm run dev:api   # construye la página y arranca el Worker en http://localhost:8790
+npm run dev       # opcional: la página con recarga en caliente; /api va al Worker
+npm run check     # typecheck + tests + build
+npm run deploy    # check + wrangler deploy (despliegue manual)
+```
+
+Bindings en `wrangler.jsonc`: KV `CACHE`, límites `RL_SEARCH` y `RL_CHECK`.
+Secreto opcional `CERTSPOTTER_API_KEY` (clave gratuita de SSLMate) con
+`npx wrangler secret put CERTSPOTTER_API_KEY`; sin él no se usa Certspotter.
 
 ## Tareas
 
