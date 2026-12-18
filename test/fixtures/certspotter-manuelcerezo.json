@@ -1,0 +1,50 @@
+[
+ {
+  "id": "17276537568",
+  "dns_names": [
+   "manuelcerezo.com"
+  ],
+  "not_before": "2026-09-19T10:47:34Z",
+  "not_after": "2026-12-18T11:47:15Z"
+ },
+ {
+  "id": "17276549110",
+  "dns_names": [
+   "manuelcerezo.com"
+  ],
+  "not_before": "2026-09-19T10:47:08Z",
+  "not_after": "2026-12-18T11:46:45Z"
+ },
+ {
+  "id": "17276552484",
+  "dns_names": [
+   "manuelcerezo.com"
+  ],
+  "not_before": "2026-09-19T10:47:13Z",
+  "not_after": "2026-12-18T11:46:54Z"
+ },
+ {
+  "id": "17276554557",
+  "dns_names": [
+   "manuelcerezo.com"
+  ],
+  "not_before": "2026-09-19T10:47:44Z",
+  "not_after": "2026-12-18T11:47:19Z"
+ },
+ {
+  "id": "17280941282",
+  "dns_names": [
+   "manuelcerezo.com"
+  ],
+  "not_before": "2026-09-19T15:38:17Z",
+  "not_after": "2026-12-18T16:38:07Z"
+ },
+ {
+  "id": "17280962524",
+  "dns_names": [
+   "manuelcerezo.com"
+  ],
+  "not_before": "2026-09-19T15:38:33Z",
+  "not_after": "2026-12-18T16:38:11Z"
+ }
+]

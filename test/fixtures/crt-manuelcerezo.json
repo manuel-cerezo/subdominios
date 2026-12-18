@@ -1,0 +1,101 @@
+[
+ {
+  "issuer_ca_id": 286236,
+  "issuer_name": "C=US, O=Google Trust Services, CN=WE1",
+  "common_name": "manuelcerezo.com",
+  "name_value": "*.manuelcerezo.com\nmanuelcerezo.com",
+  "id": 30068498453,
+  "not_before": "2026-10-10T04:10:04",
+  "not_after": "2027-01-08T05:10:00",
+  "serial_number": "33c44e83897d5bce13c6d9147e73eec4",
+  "result_count": 3
+ },
+ {
+  "issuer_ca_id": 286236,
+  "issuer_name": "C=US, O=Google Trust Services, CN=WE1",
+  "common_name": "opendata.manuelcerezo.com",
+  "name_value": "opendata.manuelcerezo.com",
+  "id": 29828959107,
+  "not_before": "2026-09-28T15:31:59",
+  "not_after": "2026-12-27T16:31:56",
+  "serial_number": "7deffadda596ef6c13e2c429b8da0e5c",
+  "result_count": 2
+ },
+ {
+  "issuer_ca_id": 286236,
+  "issuer_name": "C=US, O=Google Trust Services, CN=WE1",
+  "common_name": "manuelcerezo.com",
+  "name_value": "manuelcerezo.com",
+  "id": 29622430777,
+  "not_before": "2026-09-19T15:38:55",
+  "not_after": "2026-12-18T16:38:40",
+  "serial_number": "679143b4a292f8c81389e4551dcc83d7",
+  "result_count": 2
+ },
+ {
+  "issuer_ca_id": 286236,
+  "issuer_name": "C=US, O=Google Trust Services, CN=WE1",
+  "common_name": "manuelcerezo.com",
+  "name_value": "*.lifeos.manuelcerezo.com\nlifeos.manuelcerezo.com\nmanuelcerezo.com",
+  "id": 29542042374,
+  "not_before": "2026-09-18T16:55:34",
+  "not_after": "2026-12-17T17:55:32",
+  "serial_number": "00f463e4a09e1a07b40e09809d4fb29838",
+  "result_count": 4
+ },
+ {
+  "issuer_ca_id": 295817,
+  "issuer_name": "C=US, O=Let's Encrypt, CN=R13",
+  "common_name": "www.manuelcerezo.com",
+  "name_value": "www.manuelcerezo.com",
+  "id": 21134655411,
+  "not_before": "2025-09-19T14:21:48",
+  "not_after": "2025-12-18T14:21:47",
+  "serial_number": "054c4bdde273c1f140a960a8a5d8c5c2f74f",
+  "result_count": 2
+ },
+ {
+  "issuer_ca_id": 295814,
+  "issuer_name": "C=US, O=Let's Encrypt, CN=R10",
+  "common_name": "labs.manuelcerezo.com",
+  "name_value": "labs.manuelcerezo.com",
+  "id": 20200918820,
+  "not_before": "2025-08-08T11:31:54",
+  "not_after": "2025-11-06T11:31:53",
+  "serial_number": "064d719d941cea9a90920e7833a55cc7abcc",
+  "result_count": 2
+ },
+ {
+  "issuer_ca_id": 295819,
+  "issuer_name": "C=US, O=Let's Encrypt, CN=E6",
+  "common_name": "dotfiles.manuelcerezo.com",
+  "name_value": "dotfiles.manuelcerezo.com",
+  "id": 19739266744,
+  "not_before": "2025-07-17T18:06:57",
+  "not_after": "2025-10-15T18:06:56",
+  "serial_number": "06e6fc08c73d6e87fe00079d79ca2e0db7c3",
+  "result_count": 2
+ },
+ {
+  "issuer_ca_id": 295814,
+  "issuer_name": "C=US, O=Let's Encrypt, CN=R10",
+  "common_name": "obsidian.manuelcerezo.com",
+  "name_value": "obsidian.manuelcerezo.com",
+  "id": 16435213676,
+  "not_before": "2025-01-27T11:22:04",
+  "not_after": "2025-04-27T11:22:03",
+  "serial_number": "0361835cc2047ce8113996b0aa309d756b13",
+  "result_count": 2
+ },
+ {
+  "issuer_ca_id": 295815,
+  "issuer_name": "C=US, O=Let's Encrypt, CN=R11",
+  "common_name": "blog.manuelcerezo.com",
+  "name_value": "blog.manuelcerezo.com",
+  "id": 13832824823,
+  "not_before": "2024-07-21T17:39:05",
+  "not_after": "2024-10-19T17:39:04",
+  "serial_number": "0474b5a55023be9cf598b4bfb0fd34d3b822",
+  "result_count": 2
+ }
+]
