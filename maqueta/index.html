@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subdominios, maqueta</title>
+<meta name="claude:search" content="Maqueta de una web que lista los subdominios conocidos de un dominio a partir de certificados públicos y DNS. Tiene buscador, carga progresiva por fuentes, lista de resultados con filtros por estado y exportación a CSV o JSON. Estilo sobrio en grises, tipografía grotesca y monoespaciada, con tema claro y oscuro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ---------- Tokens ---------- */
+:root{
+  color-scheme:light dark;
+  --ground:light-dark(oklch(99.2% 0.002 95),oklch(16.5% 0.004 260));
+  --surface:light-dark(oklch(95.6% 0.003 95),oklch(22% 0.005 260));
+  --surface-2:light-dark(oklch(92.8% 0.004 95),oklch(26.5% 0.006 260));
+  --ink:light-dark(oklch(16% 0.004 260),oklch(95% 0.003 95));
+  --ink-2:light-dark(oklch(40% 0.006 260),oklch(76% 0.005 260));
+  --ink-3:light-dark(oklch(52% 0.006 260),oklch(62% 0.006 260));
+  --rule:light-dark(oklch(16% 0.004 260 / .1),oklch(95% 0.003 95 / .11));
+  --rule-2:light-dark(oklch(16% 0.004 260 / .24),oklch(95% 0.003 95 / .26));
+  --down:light-dark(oklch(53% 0.2 28),oklch(70% 0.17 28));
+  --down-bg:light-dark(oklch(53% 0.2 28 / .08),oklch(70% 0.17 28 / .12));
+  --sans:"Instrument Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.23,1,.32,1);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--ground);color:var(--ink);font:15px/1.5 var(--sans);letter-spacing:.005em;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:4px}
+code,.mono{font-family:var(--mono);font-size:.92em;letter-spacing:0}
+
+/* ---------- Mock-only bar (not part of the design) ---------- */
+.mock{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:8px max(16px,2vw);font-size:13px;background:var(--surface);border-bottom:.5px solid var(--rule-2);color:var(--ink-2)}
+.mock b{font-weight:600;color:var(--ink)}
+.mock span{display:inline-flex;gap:2px;align-items:center;flex-wrap:wrap}
+.mock button{border:0;background:none;padding:6px 7px;border-radius:5px;color:var(--ink-3)}
+.mock button[aria-pressed=true]{background:var(--ground);color:var(--ink);box-shadow:0 0 0 .5px var(--rule-2)}
+
+/* ---------- Stage: desktop / phone frame ---------- */
+.stage{padding:0}
+.stage.phone{padding:28px 16px 48px;display:grid;justify-items:center;background:var(--surface)}
+.app{container:app/inline-size;background:var(--ground);min-height:720px}
+.stage.phone .app{width:390px;max-width:100%;min-height:780px;border-radius:28px;box-shadow:0 0 0 .5px var(--rule-2),0 24px 60px -24px oklch(0% 0 0 / .35);overflow:hidden}
+
+/* ---------- Layout ---------- */
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(28px,6vw,72px) 20px 40px;display:grid;grid-template-columns:minmax(0,1fr);gap:36px}
+aside{display:grid;gap:28px;align-content:start;order:2}
+main{order:1;display:grid;gap:22px;align-content:start}
+@container app (min-width:860px){
+  .wrap{grid-template-columns:268px minmax(0,1fr);gap:0 56px;padding-inline:40px}
+  aside{order:0;position:sticky;top:76px}
+  main{order:0}
+  .brand.brand-m{display:none}
+}
+@container app (max-width:859px){ aside .brand{display:none} }
+
+.brand{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:15px;color:var(--ink);text-decoration:none;letter-spacing:.01em}
+.brand svg{width:18px;height:18px;flex:none}
+h1{margin:14px 0 0;font-size:15px;line-height:1.45;font-weight:400;color:var(--ink-2);text-wrap:balance}
+dl{margin:0;display:grid;gap:14px}
+dt{font-weight:500;font-size:14px}
+dd{margin:3px 0 0;color:var(--ink-2);font-size:13.5px;line-height:1.5}
+.links{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13.5px}
+.u{color:var(--ink-2);text-decoration:underline;text-decoration-color:var(--rule-2);text-underline-offset:3px;background:none;border:0;padding:0;min-height:32px;transition:color .14s,text-decoration-color .14s}
+.u:hover{color:var(--ink);text-decoration-color:var(--ink)}
+.theme{display:flex;gap:2px;font-size:13px;color:var(--ink-3)}
+.fine{font-size:13px;color:var(--ink-3);line-height:1.5;margin:0}
+
+/* ---------- Search ---------- */
+form{display:flex;gap:8px;align-items:stretch}
+.field{flex:1;display:flex;align-items:center;gap:10px;background:var(--surface);border-radius:8px;padding:0 6px 0 14px;min-height:52px;transition:background .14s,box-shadow .14s}
+.field:focus-within{background:var(--ground);box-shadow:0 0 0 1px var(--ink)}
+.field .pre{font-family:var(--mono);font-size:14px;color:var(--ink-3);user-select:none}
+.field input{flex:1;border:0;background:none;outline:0;font-family:var(--mono);font-size:16px;padding:12px 0;width:100%}
+.field input::placeholder{color:var(--ink-3)}
+.go{border:0;border-radius:6px;background:var(--ink);color:var(--ground);padding:0 16px;min-height:40px;align-self:center;font-weight:500;font-size:14px;display:inline-flex;gap:8px;align-items:center;transition:transform .14s var(--ease)}
+.go:active{transform:scale(.97)}
+.go kbd{font-family:var(--mono);font-size:12px;opacity:.6}
+.hint{margin:-12px 0 0;font-size:13px;color:var(--ink-3);display:flex;flex-wrap:wrap;gap:0 12px;align-items:center}
+.hint .u{font-family:var(--mono);font-size:13px}
+
+/* ---------- Home picture: domain tree ---------- */
+.tree{margin-top:18px;padding:28px 0 8px;border-top:.5px solid var(--rule)}
+.tree p{margin:0 0 18px;font-size:13px;color:var(--ink-3)}
+.tree pre{margin:0;font-family:var(--mono);font-size:clamp(13px,2.1cqi,17px);line-height:1.85;color:var(--ink-3);overflow-x:auto}
+.tree .r{color:var(--ink);font-weight:500}
+.tree .s{color:var(--ink)}
+.tree .z{color:var(--down)}
+
+/* ---------- Results header ---------- */
+.head{display:grid;gap:6px;padding-top:6px}
+.head h2{margin:0;font-weight:500;font-size:clamp(30px,5.2cqi,46px);line-height:1.04;letter-spacing:-.02em;overflow-wrap:anywhere}
+.head h2 small{font-size:.42em;font-weight:400;color:var(--ink-3);letter-spacing:0;margin-left:.4em;white-space:nowrap}
+.meta{margin:0;font-size:13.5px;color:var(--ink-2)}
+.meta .mono{font-size:12.5px}
+
+/* Source progress */
+.src{list-style:none;margin:0;padding:0;display:grid;border-top:.5px solid var(--rule)}
+.src li{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:38px;border-bottom:.5px solid var(--rule);font-size:13.5px}
+.src li span:nth-child(2){color:var(--ink-2)}
+.src li span:last-child{font-family:var(--mono);font-size:12.5px;color:var(--ink-3);white-space:nowrap}
+.src li.ok span:last-child{color:var(--ink)}
+.src li.warn span:nth-child(2){color:var(--down)}
+.bar{height:2px;background:var(--surface-2);border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink);width:0;transition:width .4s var(--ease)}
+@container app (max-width:520px){.src li{grid-template-columns:112px minmax(0,1fr) auto}}
+
+/* Strip: one cell per subdomain */
+.strip{display:flex;flex-wrap:wrap;gap:3px}
+.strip i{width:12px;height:12px;border-radius:2px;background:var(--ink);transition:background .2s}
+.strip i.nodns{background:none;box-shadow:inset 0 0 0 1px var(--rule-2)}
+.strip i.down{background:var(--down)}
+.strip i.wait{background:var(--surface-2)}
+
+/* Toolbar */
+.tools{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 20px;align-items:center;border-bottom:.5px solid var(--rule);padding-bottom:2px}
+.filters,.export{display:flex;flex-wrap:wrap;gap:0 18px;align-items:center}
+.tab{position:relative;border:0;background:none;padding:0;min-height:40px;color:var(--ink-3);font-size:14px;display:inline-flex;gap:6px;align-items:baseline;transition:color .14s}
+.tab b{font-family:var(--mono);font-weight:400;font-size:12.5px}
+.tab:hover,.tab[aria-pressed=true]{color:var(--ink)}
+.tab[aria-pressed=true]{font-weight:500}
+.tab::after{content:"";position:absolute;left:0;right:0;bottom:7px;height:1.5px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .2s var(--ease)}
+.tab[aria-pressed=true]::after{transform:scaleX(1)}
+.export{font-size:13.5px;color:var(--ink-3)}
+.export .u{font-size:13.5px}
+.find{display:flex;align-items:center;background:var(--surface);border-radius:6px;padding:0 10px;min-height:36px}
+.find input{border:0;background:none;outline:0;font-family:var(--mono);font-size:13.5px;width:150px;padding:6px 0}
+.find input::placeholder{color:var(--ink-3)}
+
+/* ---------- Results list ---------- */
+.list{display:grid}
+.row{display:grid;grid-template-columns:minmax(0,1.55fr) 124px minmax(0,1.15fr) 104px 104px;gap:16px;align-items:center;padding:11px 0;border-bottom:.5px solid var(--rule);font-size:14px;animation:in .35s var(--ease) both}
+.row.th{font-size:12.5px;color:var(--ink-3);padding:6px 0;animation:none}
+@keyframes in{from{opacity:0;transform:translateY(3px)}}
+.name{font-family:var(--mono);font-size:13.5px;overflow-wrap:anywhere}
+.th .date{font-family:var(--sans)}
+.name a{color:inherit;text-decoration:none}
+.name a:hover{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--rule-2)}
+.name .ap{color:var(--ink-3)}
+.state{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.state::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ink);flex:none}
+.state.nodns{color:var(--ink-3)}
+.state.nodns::before{background:none;box-shadow:inset 0 0 0 1px var(--ink-3)}
+.state.down{color:var(--down)}
+.state.down::before{background:var(--down)}
+.state .mono{font-size:12.5px;color:var(--ink-3)}
+.title{color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title.none{color:var(--ink-3)}
+.host{font-size:13.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.date{font-family:var(--mono);font-size:12.5px;color:var(--ink-3);text-align:right;white-space:nowrap}
+.sk{display:block;height:8px;border-radius:2px;background:var(--surface-2);width:70%}
+.sk.s{width:46px}
+.row.down{background:linear-gradient(90deg,var(--down-bg),transparent 60%)}
+.empty{padding:28px 0;color:var(--ink-3);font-size:14px;border-bottom:.5px solid var(--rule)}
+
+@container app (max-width:719px){
+  .row{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0}
+  .row.th{display:none}
+  .row .title{grid-column:1/-1;order:3;font-size:13.5px}
+  .row .host{order:4;font-size:13px}
+  .row .date{order:5}
+  .row .state{order:2;justify-self:end}
+  .tools{flex-direction:column;align-items:stretch}
+  .find input{width:100%;font-size:16px}
+  .find{order:-1}
+}
+.notes{display:grid;gap:6px;padding-top:6px}
+.notes p{margin:0;font-size:13px;color:var(--ink-3);max-width:68ch}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--ground);font-size:13.5px;padding:10px 14px;border-radius:7px;transition:.25s var(--ease);pointer-events:none;z-index:9}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="mock" role="toolbar" aria-label="Controles de la maqueta">
+  <b>Maqueta</b>
+  <span>Vista <button data-view="home" aria-pressed="false">Portada</button><button data-view="load" aria-pressed="false">Buscando</button><button data-view="done" aria-pressed="true">Resultados</button></span>
+  <span>Datos <button data-set="mc" aria-pressed="true">manuelcerezo.com</button><button data-set="ej" aria-pressed="false">ejemplo.test</button></span>
+  <span>Tema <button data-th="" aria-pressed="true">Auto</button><button data-th="light" aria-pressed="false">Claro</button><button data-th="dark" aria-pressed="false">Oscuro</button></span>
+  <span>Ancho <button data-w="desk" aria-pressed="true">Escritorio</button><button data-w="phone" aria-pressed="false">Móvil</button></span>
+</div>
+
+<div class="stage" id="stage">
+<div class="app">
+<div class="wrap">
+
+  <aside>
+    <div>
+      <a class="brand" href="#"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="4" cy="4" r="2.2" fill="currentColor" stroke="none"/><path d="M4 6.5v8M4 9.5h5M4 14.5h5" stroke-linecap="round"/><circle cx="12" cy="9.5" r="1.9"/><circle cx="12" cy="14.5" r="1.9"/></svg>subdominios</a>
+      <h1>Escribe un dominio y mira todos los subdominios que se conocen de él, si siguen vivos y dónde están alojados.</h1>
+    </div>
+    <dl>
+      <div><dt>De dónde salen</dt><dd>De los registros públicos de Certificate Transparency (crt.sh y Certspotter): cada certificado HTTPS que se emite queda anotado con sus nombres. Opcionalmente, probamos 40 nombres típicos como <code>api</code> o <code>mail</code> por DNS.</dd></div>
+      <div><dt>Qué comprobamos</dt><dd>Si el nombre resuelve en DNS, qué código HTTP devuelve, el título de la página y, cuando se nota, quién la aloja. Una sola petición por subdominio.</dd></div>
+      <div><dt>Lo que no verás</dt><dd>Los subdominios que solo cubre un certificado comodín (<code>*.dominio</code>) ni los que nunca han tenido certificado propio. Es una lista de lo conocido, no de todo lo que existe.</dd></div>
+      <div><dt>Uso responsable</dt><dd>Solo fuentes públicas y una visita HTTP normal. Sin escaneo de puertos ni fuerza bruta. Hay un límite de búsquedas por persona y los resultados se guardan unas horas.</dd></div>
+    </dl>
+    <div class="links">
+      <button class="u" type="button">Cómo funciona</button>
+      <a class="u" href="#">API</a>
+      <a class="u" href="#">Código ↗</a>
+    </div>
+    <div class="theme" id="theme2" aria-label="Tema">
+      <button class="tab" data-th="" aria-pressed="true">Auto</button>
+      <button class="tab" data-th="light" aria-pressed="false" style="margin-left:12px">Claro</button>
+      <button class="tab" data-th="dark" aria-pressed="false" style="margin-left:12px">Oscuro</button>
+    </div>
+  </aside>
+
+  <main>
+    <a class="brand brand-m" href="#"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="4" cy="4" r="2.2" fill="currentColor" stroke="none"/><path d="M4 6.5v8M4 9.5h5M4 14.5h5" stroke-linecap="round"/><circle cx="12" cy="9.5" r="1.9"/><circle cx="12" cy="14.5" r="1.9"/></svg>subdominios</a>
+
+    <form id="f" role="search" autocomplete="off">
+      <label class="field" for="q"><span class="pre" aria-hidden="true">*.</span><input id="q" name="q" type="text" inputmode="url" spellcheck="false" placeholder="dominio.com" aria-label="Dominio"></label>
+      <button class="go" type="submit">Buscar <kbd>↵</kbd></button>
+    </form>
+    <p class="hint" id="hint">Prueba con <button class="u" type="button" data-try="manuelcerezo.com">manuelcerezo.com</button><button class="u" type="button" data-try="ejemplo.test">ejemplo.test</button></p>
+
+    <!-- Home -->
+    <section id="home" class="tree" aria-label="Ejemplo de resultado">
+      <p>Así se ve un dominio por dentro</p>
+<pre><span class="r">manuelcerezo.com</span>
+├── <span class="s">www</span>                activo · 301
+├── <span class="s">opendata</span>           activo · 200 · Cloudflare
+├── <span class="s">elecciones</span>         activo · 200 · Cloudflare
+├── <span class="s">lifeos</span>             protegido · 401
+├── blog               sin DNS · último certificado 2024
+└── obsidian           sin DNS · último certificado 2025</pre>
+    </section>
+
+    <!-- Results / loading -->
+    <section id="res" hidden aria-live="polite">
+      <div class="head">
+        <h2 id="dom">manuelcerezo.com</h2>
+        <p class="meta" id="meta"></p>
+      </div>
+      <ul class="src" id="src" style="margin-top:18px"></ul>
+      <div id="strip" class="strip" style="margin-top:20px" aria-hidden="true"></div>
+      <div class="tools" style="margin-top:18px">
+        <div class="filters" id="filters"></div>
+        <div class="export">
+          <label class="find" for="fq"><input id="fq" type="search" placeholder="Filtrar nombres" aria-label="Filtrar nombres"></label>
+          <span>Exportar</span><button class="u" type="button" data-x="csv">CSV</button><button class="u" type="button" data-x="json">JSON</button><button class="u" type="button" data-x="copy">Copiar lista</button>
+        </div>
+      </div>
+      <div class="list" id="list" role="table" aria-label="Subdominios"></div>
+      <div class="notes" style="margin-top:18px">
+        <p id="note1"></p>
+        <p>«Protegido» significa que responde pero pide iniciar sesión (401, 403 o una pantalla de acceso). Las fechas son del certificado más reciente visto para ese nombre.</p>
+      </div>
+    </section>
+  </main>
+
+</div>
+</div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+/* ---- Data ----
+   mc: real snapshot of manuelcerezo.com taken 18 Dec 2026 (crt.sh + Certspotter + DoH + one GET).
+   ej: invented sample on a reserved .test domain, to show every state. */
+const SETS = {
+  mc: { domain:'manuelcerezo.com', crt:170, cs:35, dict:0, cached:'hace 2 min', rows:[
+    {n:'',st:'ok',code:200,t:'Manuel Cerezo',h:'Cloudflare',d:'2026-12-16',s:'crt cs'},
+    {n:'lanecro-preview',st:'lock',code:302,t:'Cloudflare Access',h:'Cloudflare',d:'2026-12-16',s:'cs'},
+    {n:'elecciones',st:'ok',code:200,t:'España · Congreso · Elecciones generales 2026 (29N)',h:'Cloudflare',d:'2026-12-02',s:'cs'},
+    {n:'opendata',st:'ok',code:200,t:'OpenData | El mapa de los datos abiertos de España',h:'Cloudflare',d:'2026-11-26',s:'crt cs'},
+    {n:'lifeos',st:'lock',code:401,t:'',h:'Cloudflare',d:'2026-11-16',s:'crt cs'},
+    {n:'www',st:'ok',code:301,t:'→ manuelcerezo.com',h:'Cloudflare',d:'2025-09-19',s:'crt'},
+    {n:'labs',st:'nodns',code:null,t:'',h:'',d:'2025-08-08',s:'crt'},
+    {n:'dotfiles',st:'nodns',code:null,t:'',h:'',d:'2025-07-17',s:'crt'},
+    {n:'obsidian',st:'nodns',code:null,t:'',h:'',d:'2025-01-27',s:'crt'},
+    {n:'blog',st:'nodns',code:null,t:'',h:'',d:'2024-07-21',s:'crt'},
+  ]},
+  ej: { domain:'ejemplo.test', crt:412, cs:58, dict:3, cached:'ahora', rows:[
+    {n:'',st:'ok',code:200,t:'Ejemplo · Tienda de bicis',h:'Vercel',d:'2026-12-11',s:'crt cs'},
+    {n:'www',st:'ok',code:308,t:'→ ejemplo.test',h:'Vercel',d:'2026-12-11',s:'crt cs'},
+    {n:'api',st:'ok',code:404,t:'',h:'AWS CloudFront',d:'2026-12-09',s:'crt cs dns'},
+    {n:'status',st:'ok',code:200,t:'Estado del servicio',h:'Better Stack',d:'2026-12-04',s:'crt'},
+    {n:'docs',st:'ok',code:200,t:'Documentación de la API',h:'GitHub Pages',d:'2026-11-30',s:'crt cs'},
+    {n:'staging',st:'lock',code:403,t:'Acceso restringido',h:'Cloudflare',d:'2026-11-22',s:'crt'},
+    {n:'shop',st:'down',code:502,t:'502 Bad Gateway',h:'Netlify',d:'2026-10-14',s:'crt'},
+    {n:'mail',st:'down',code:null,t:'Sin respuesta en 5 s',h:'Google',d:'2026-09-02',s:'dns'},
+    {n:'blog',st:'ok',code:200,t:'El blog de Ejemplo',h:'Ghost',d:'2026-08-19',s:'crt'},
+    {n:'cdn',st:'ok',code:403,t:'',h:'Fastly',d:'2026-07-30',s:'crt cs'},
+    {n:'beta',st:'nodns',code:null,t:'',h:'',d:'2025-03-12',s:'crt'},
+    {n:'old',st:'nodns',code:null,t:'',h:'',d:'2023-05-02',s:'crt'},
+    {n:'promo-navidad',st:'nodns',code:null,t:'',h:'',d:'2022-11-20',s:'crt'},
+  ]},
+};
+const LBL = {ok:'Activo',lock:'Protegido',down:'Caído',nodns:'Sin DNS'};
+const grp = r => r.st==='lock' ? 'ok' : r.st;           // filters group "protegido" with activos
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = d => new Date(d+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'}).replace('.','');
+
+let set='mc', view='done', filter='all', q='', timers=[], shown=null;
+
+const fqdn = r => r.n ? r.n+'.'+SETS[set].domain : SETS[set].domain;
+
+function rowHTML(r, pending){
+  const name = r.n ? `<span>${esc(r.n)}</span><wbr><span class="ap">.${esc(SETS[set].domain)}</span>` : `<span>${esc(SETS[set].domain)}</span>`;
+  if (pending) return `<div class="row" role="row"><div class="name" role="cell">${name}</div><div role="cell"><span class="sk s"></span></div><div role="cell"><span class="sk"></span></div><div role="cell"><span class="sk s"></span></div><div class="date" role="cell">${fmt(r.d)}</div></div>`;
+  const code = r.code ? ` <span class="mono">${r.code}</span>` : '';
+  const t = r.t ? esc(r.t) : (r.st==='nodns' ? 'No resuelve' : 'Sin título');
+  return `<div class="row ${r.st==='down'?'down':''}" role="row">
+    <div class="name" role="cell"><a href="https://${esc(fqdn(r))}" rel="noreferrer" target="_blank">${name}</a></div>
+    <div role="cell"><span class="state ${r.st==='lock'?'':r.st}">${LBL[r.st]}${code}</span></div>
+    <div class="title ${r.t?'':'none'}" role="cell" title="${esc(r.t)}">${t}</div>
+    <div class="host" role="cell">${esc(r.h)}</div>
+    <div class="date" role="cell" title="Último certificado">${fmt(r.d)}</div></div>`;
+}
+
+function counts(rows){
+  const c={all:rows.length,ok:0,down:0,nodns:0};
+  rows.forEach(r=>c[grp(r)]++); return c;
+}
+
+function renderFilters(rows, live){
+  const c=counts(rows);
+  const F=[['all','Todos'],['ok','Activos'],['down','Caídos'],['nodns','Sin DNS']];
+  $('filters').innerHTML = F.map(([k,l])=>`<button class="tab" type="button" data-f="${k}" aria-pressed="${filter===k}">${l} <b>${live&&k!=='all'?'–':c[k]}</b></button>`).join('');
+}
+
+function renderDone(){
+  const S=SETS[set], rows=S.rows;
+  const c=counts(rows);
+  $('dom').innerHTML = esc(S.domain) + `<small>${c.all} subdominios</small>`;
+  $('meta').innerHTML = `${c.ok} activos, ${c.down} caídos y ${c.nodns} sin DNS · comprobado ${S.cached} · <button class="u" type="button" id="again">Volver a comprobar</button>`;
+  $('src').innerHTML = [
+    ['crt.sh', `${S.crt} certificados`, 'ok', '2.º intento'],
+    ['Certspotter', `${S.cs} certificados`, 'ok', 'ok'],
+    ['Nombres típicos', S.dict?`${S.dict} de 40 existen`:'ninguno nuevo de 40', 'ok', 'ok'],
+  ].map(([a,b,cl,d])=>`<li class="${cl}"><span>${a}</span><span>${b}</span><span>${d}</span></li>`).join('');
+  $('strip').innerHTML = rows.map(r=>`<i class="${grp(r)==='ok'?'':grp(r)}" title="${esc(fqdn(r))}"></i>`).join('');
+  renderFilters(rows,false);
+  renderList(rows);
+  $('note1').textContent = set==='mc'
+    ? 'Datos reales de manuelcerezo.com tomados el 18 de diciembre de 2026. crt.sh no aportó lanecro-preview ni elecciones: los encontró Certspotter.'
+    : 'Datos de ejemplo inventados sobre un dominio reservado (.test) para enseñar todos los estados.';
+}
+
+function renderList(rows){
+  const vis = rows.filter(r => (filter==='all' || grp(r)===filter) && fqdn(r).includes(q));
+  const th = `<div class="row th" role="row"><div role="columnheader">Nombre</div><div role="columnheader">Estado</div><div role="columnheader">Título</div><div role="columnheader">Alojado en</div><div class="date" role="columnheader">Últ. certificado</div></div>`;
+  shown = vis;
+  $('list').innerHTML = th + (vis.length ? vis.map(r=>rowHTML(r)).join('') :
+    `<div class="empty">${filter==='down'?'Ningún subdominio caído. Todos los que resuelven responden.':'Nada coincide con el filtro.'}</div>`);
+}
+
+/* ---- Progressive loading simulation ---- */
+function runLoad(){
+  timers.forEach(clearTimeout); timers=[];
+  const S=SETS[set], rows=S.rows, n=rows.length;
+  $('dom').innerHTML = esc(S.domain) + `<small>buscando…</small>`;
+  $('meta').innerHTML = 'Leyendo los registros de certificados. Los resultados aparecen a medida que llegan.';
+  const src=[
+    {a:'crt.sh',b:'Esperando respuesta…',d:'intento 1 de 3',cl:''},
+    {a:'Certspotter',b:'Esperando respuesta…',d:'',cl:''},
+    {a:'Nombres típicos',b:'Pendiente',d:'0 / 40',cl:''},
+    {a:'Comprobando',b:'',d:`0 / ${n}`,cl:'',bar:0},
+  ];
+  const drawSrc=()=>{$('src').innerHTML=src.map(s=>`<li class="${s.cl}"><span>${s.a}</span><span>${s.bar!=null?`<span class="bar"><i style="width:${s.bar}%"></i></span>`:esc(s.b)}</span><span>${esc(s.d)}</span></li>`).join('')};
+  let known=[], checked=0;
+  const drawRows=()=>{
+    $('strip').innerHTML = known.map((r,i)=>`<i class="${i<checked?(grp(r)==='ok'?'':grp(r)):'wait'}"></i>`).join('');
+    renderFilters(known,true);
+    const th = `<div class="row th" role="row"><div role="columnheader">Nombre</div><div role="columnheader">Estado</div><div role="columnheader">Título</div><div role="columnheader">Alojado en</div><div class="date" role="columnheader">Últ. certificado</div></div>`;
+    $('list').innerHTML = th + known.map((r,i)=>rowHTML(r,i>=checked)).join('');
+  };
+  drawSrc(); drawRows();
+  const at=(ms,fn)=>timers.push(setTimeout(fn,ms));
+  at(700,()=>{src[1].b=`${S.cs} certificados`;src[1].d='ok';src[1].cl='ok';known=rows.filter(r=>r.s.includes('cs'));drawSrc();drawRows();});
+  at(1500,()=>{src[0].b='502 del servidor, reintentando';src[0].d='intento 2 de 3';src[0].cl='warn';drawSrc();});
+  at(2600,()=>{src[0].b=`${S.crt} certificados`;src[0].d='ok';src[0].cl='ok';src[2].b='Probando por DNS';known=rows.filter(r=>!r.s.includes('dns')||r.s.trim()!=='dns');drawSrc();drawRows();});
+  for(let k=1;k<=4;k++) at(2600+k*250,()=>{src[2].d=`${k*10} / 40`;if(k===4){src[2].b=S.dict?`${S.dict} de 40 existen`:'ninguno nuevo';src[2].cl='ok';src[2].d='ok';known=rows.slice();}drawSrc();drawRows();});
+  const t0=3700;
+  rows.forEach((_,i)=>at(t0+i*260,()=>{checked=i+1;src[3].bar=Math.round(checked/n*100);src[3].d=`${checked} / ${n}`;drawSrc();drawRows();}));
+  at(t0+n*260+500,()=>{setView('done')});
+}
+
+/* ---- View switching ---- */
+function setView(v){
+  view=v; timers.forEach(clearTimeout); timers=[];
+  $('home').hidden = v!=='home'; $('res').hidden = v==='home'; $('hint').hidden = v!=='home';
+  $('q').value = v==='home' ? '' : SETS[set].domain;
+  document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===v));
+  if(v==='load') runLoad(); else if(v==='done') renderDone();
+}
+function setTheme(t){
+  try{ t ? document.documentElement.dataset.theme=t : delete document.documentElement.dataset.theme; localStorage.setItem('sub-theme',t);}catch(e){}
+  document.querySelectorAll('[data-th]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===t));
+}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200);}
+
+function exportAs(kind){
+  const rows=(shown||SETS[set].rows).map(r=>({nombre:fqdn(r),estado:LBL[r.st],http:r.code??'',titulo:r.t,alojado:r.h,ultimo_certificado:r.d,fuentes:r.s}));
+  let text;
+  if(kind==='json') text=JSON.stringify({dominio:SETS[set].domain,comprobado:new Date().toISOString(),subdominios:rows},null,2);
+  else if(kind==='csv'){const k=Object.keys(rows[0]);text=[k.join(','),...rows.map(r=>k.map(x=>/[",\n]/.test(String(r[x]))?`"${String(r[x]).replace(/"/g,'""')}"`:r[x]).join(','))].join('\n');}
+  else text=rows.map(r=>r.nombre).join('\n');
+  // In the real site CSV/JSON download as files; here the viewer may block downloads, so copy instead.
+  navigator.clipboard?.writeText(text).then(()=>toast(kind==='copy'?`${rows.length} nombres copiados`:`${kind.toUpperCase()} copiado (${rows.length} filas). En la web real se descarga.`),()=>toast('No se pudo copiar'));
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.view) setView(b.dataset.view);
+  else if(b.dataset.set){set=b.dataset.set;filter='all';q='';$('fq').value='';document.querySelectorAll('[data-set]').forEach(x=>x.setAttribute('aria-pressed',x===b));setView(view==='home'?'home':view);}
+  else if(b.dataset.th!=null) setTheme(b.dataset.th);
+  else if(b.dataset.w){$('stage').classList.toggle('phone',b.dataset.w==='phone');document.querySelectorAll('[data-w]').forEach(x=>x.setAttribute('aria-pressed',x===b));}
+  else if(b.dataset.f){filter=b.dataset.f;renderFilters(SETS[set].rows,false);renderList(SETS[set].rows);}
+  else if(b.dataset.x) exportAs(b.dataset.x);
+  else if(b.dataset.try){set=b.dataset.try==='ejemplo.test'?'ej':'mc';document.querySelectorAll('[data-set]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.set===set));setView('load');}
+  else if(b.id==='again') setView('load');
+});
+$('f').addEventListener('submit',e=>{e.preventDefault();const v=$('q').value.trim().toLowerCase();set=v.includes('ejemplo')?'ej':'mc';document.querySelectorAll('[data-set]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.set===set));setView('load');});
+$('fq').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();if(view==='done')renderList(SETS[set].rows);});
+addEventListener('claude:export',e=>e.detail.setRows('#list',SETS[set].rows.map(r=>({Nombre:fqdn(r),Estado:LBL[r.st],HTTP:r.code??'',Título:r.t,'Alojado en':r.h,'Último certificado':r.d}))));
+
+let saved=''; try{saved=localStorage.getItem('sub-theme')||''}catch(e){}
+setTheme(saved);
+const H={portada:'home',buscando:'load',resultados:'done'};
+setView(H[location.hash.slice(1)]||'done');
+}
+</script>
+</body>
+</html>

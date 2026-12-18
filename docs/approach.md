@@ -1,0 +1,128 @@
+# Approach técnico
+
+Propuesta para la primera versión. Pendiente de que Manuel apruebe el diseño
+([maqueta](../maqueta/index.html)), el nombre y el dominio.
+
+## En una frase
+
+Una página estática (Vite + TypeScript, sin framework) servida por **un único
+Cloudflare Worker con assets estáticos**. El Worker hace de API: consulta los
+registros de Certificate Transparency, comprueba cada nombre por DNS-over-HTTPS
+y con una petición HTTP, y guarda los resultados en caché. Sin Next.js, sin base
+de datos al principio.
+
+## Stack
+
+| Pieza | Elección | Por qué |
+| --- | --- | --- |
+| Interfaz | Vite + TypeScript sin framework, CSS propio | Es una sola página con un formulario y una lista; React o Astro no aportan nada aquí y engordan el bundle. Si más adelante queremos páginas indexables por dominio, se renderizan desde el mismo Worker. |
+| Servidor | Cloudflare Worker con `assets` (un `wrangler.jsonc`) | Un solo despliegue para estáticos y API, como manuelcerezo.com. Workers Builds despliega en cada push a `main`. |
+| Caché | Cache API (por PoP) + KV (global) | Cache API es gratis y sin límite de escrituras; KV guarda el descubrimiento de cada dominio para que la siguiente búsqueda desde cualquier sitio sea instantánea. |
+| Límite de uso | Binding de Rate Limiting de Workers | Por IP, sin estado propio que mantener. |
+| Tests | Vitest + `@cloudflare/vitest-pool-workers` | Los parsers (crt.sh, Certspotter, detección de alojamiento) son funciones puras con fixtures reales. |
+| Dominio | Normalización con `tldts` (Public Suffix List) | Para rechazar sufijos públicos (`co.uk`, `github.io`) y convertir IDN a punycode. |
+
+D1 solo si más adelante queremos historial (cuándo apareció cada subdominio) o
+estadísticas; no hace falta para la v1.
+
+## Flujo
+
+```
+navegador                         Worker                              fuera
+─────────                         ──────                              ─────
+GET /                    ──▶  assets estáticos
+GET /api/discover?d=X    ──▶  ¿KV v1:disc:X fresco (< 12 h)?  ── sí ─▶ devuelve
+   (respuesta NDJSON,          no ▼
+    una línea por evento)      crt.sh  (3 intentos, 20 s, backoff)  ──▶ crt.sh
+                               Certspotter (en paralelo)            ──▶ api.certspotter.com
+                               nombres típicos (40, opcional)       ──▶ cloudflare-dns.com
+                               une, quita comodines y duplicados,
+                               fecha del último certificado
+                               guarda en KV, emite {"done":…}
+POST /api/check {names≤10} ──▶ por nombre, en paralelo:
+   (el navegador lo llama        DoH tipo A (trae la cadena CNAME)  ──▶ cloudflare-dns.com
+    por lotes hasta acabar)      GET https://nombre/ (5 s, sin seguir
+                                 redirecciones, lee ≤ 64 KB)        ──▶ el subdominio
+                               estado, código, <title>, alojamiento
+                               Cache API 1 h por nombre
+```
+
+- **Carga progresiva**: `/api/discover` responde en streaming (NDJSON), así la
+  interfaz enseña «crt.sh: 502, reintentando» o «Certspotter: 35 certificados»
+  según llegan. Luego el navegador pide las comprobaciones por lotes y va
+  rellenando la lista.
+- **Estados**: *activo* (responde 2xx/3xx), *protegido* (401, 403 o pantalla de
+  acceso como Cloudflare Access; cuenta como activo en los filtros), *caído*
+  (resuelve pero no responde, o 5xx) y *sin DNS* (NXDOMAIN o sin registros).
+- **Alojamiento**: por la cadena CNAME (`*.vercel-dns.com`, `*.github.io`,
+  `*.netlify.app`, `*.pages.dev`, `*.workers.dev`, `*.cloudfront.net`,
+  `ghs.googlehosted.com`…) y por cabeceras (`x-vercel-id`,
+  `x-github-request-id`, `x-nf-request-id`, `x-amz-cf-id`, `server:
+  cloudflare`…). Si va detrás del proxy de Cloudflare, el origen no se ve y
+  decimos «Cloudflare».
+- **Exportar**: CSV y JSON se generan en el navegador con lo que hay en
+  pantalla (respetando el filtro), sin otra petición.
+
+## Límites de Cloudflare que condicionan el diseño
+
+| Límite (plan gratuito) | Valor | Cómo lo respetamos |
+| --- | --- | --- |
+| Subpeticiones por invocación | 50 | Descubrimiento: 2 fuentes + 40 DoH = 42. Comprobación: lotes de 10 nombres × (1 DoH + 1 GET) = 20. |
+| CPU por invocación | 10 ms | Es CPU, no tiempo de espera: esperar a crt.sh no cuenta. Lo caro es parsear JSON enorme de crt.sh en dominios grandes; ponemos tope de tamaño (≈ 15 MB) y, si se pasa, usamos solo Certspotter y lo decimos. |
+| Peticiones al Worker | 100.000/día | Una búsqueda ≈ 1 discover + N/10 checks; ~10.000 búsquedas al día. Los estáticos no cuentan. |
+| KV | 100.000 lecturas y 1.000 escrituras al día | 1 escritura por dominio nuevo al día; las comprobaciones van a Cache API, que no tiene límite. |
+
+**Coste**: 0 € en el plan gratuito para un uso normal. Si se hace popular o los
+dominios grandes chocan con los 10 ms de CPU, el plan Workers Paid (5 $/mes)
+sube la CPU a 30 s por petición y las subpeticiones a 1.000, y cubre de sobra
+este volumen. El dominio, si es un subdominio de manuelcerezo.com, no cuesta
+nada.
+
+## Fuentes y sus riesgos
+
+- **crt.sh** es la más completa pero inestable: da 502 o tarda más de 30 s con
+  frecuencia (en la prueba con manuelcerezo.com el primer intento no respondió).
+  Reintentos con backoff, `deduplicate=Y`, y si falla del todo seguimos con
+  Certspotter y lo avisamos en la lista de fuentes.
+- **Certspotter** sin clave tiene un límite por IP muy bajo, y todas las
+  peticiones salen de IPs compartidas de Cloudflare. **Recomendado: una clave
+  gratuita de SSLMate** guardada como secreto del Worker. En la prueba,
+  Certspotter encontró dos subdominios recientes que crt.sh aún no tenía, así
+  que vale la pena usar las dos.
+- Plan B si crt.sh se vuelve inutilizable: su base de datos Postgres pública
+  (`crt.sh:5432`, usuario `guest`) es accesible desde un Worker con TCP
+  sockets. Más rápida, pero más compleja; no para la v1.
+- **Comodines**: un subdominio cubierto solo por `*.dominio` no aparece en CT.
+  Los nombres típicos por DNS lo compensan un poco; además, si un dominio
+  responde a cualquier nombre (DNS comodín), lo detectamos resolviendo un nombre
+  aleatorio y desactivamos esa prueba para no llenar la lista de falsos
+  positivos.
+
+## Abuso y uso responsable
+
+- **Solo pasivo + HTTP básico**: una petición GET a la raíz de cada subdominio,
+  sin seguir redirecciones, sin escaneo de puertos, sin rutas ni parámetros que
+  elija el usuario. Eso deja poco margen para usar la web como proxy o para
+  atacar a terceros, y la caché de 1 h evita repetir golpes al mismo host.
+- **Límites por IP** (Rate Limiting binding): p. ej. 6 búsquedas nuevas por
+  minuto y 60 lotes de comprobación por minuto. Lo que sale de caché no cuenta.
+- **Topes por búsqueda**: se comprueban como mucho 150 nombres; el resto se
+  lista «sin comprobar» con un botón para seguir.
+- **Validación**: solo nombres de dominio registrables (nada de IPs,
+  `localhost`, sufijos públicos ni TLD sueltos).
+- **User-Agent identificable** con la URL de la página «Cómo funciona», y una
+  vía de exclusión: el dueño de un dominio puede pedir que no se compruebe (lista
+  en KV).
+- **Turnstile** solo si aparece abuso: no lo ponemos de entrada para no
+  estropear la sencillez.
+- Lo que mostramos ya es público (registros CT y DNS), pero no guardamos IPs de
+  quien busca ni un histórico de búsquedas.
+
+## Riesgos abiertos
+
+1. Dominios enormes (`google.com`, `amazon.com`): miles de nombres y respuestas
+   de crt.sh de decenas de MB. Tope de tamaño y aviso de «lista parcial».
+2. Bloqueos de IP: crt.sh o algún host puede bloquear las IPs de Workers. Se
+   verá en producción; el plan B de Postgres y la clave de Certspotter mitigan.
+3. Falsos «caídos»: hosts que bloquean bots o tardan más de 5 s. Lo mostramos
+   con su motivo («sin respuesta en 5 s», «502») para que se entienda.
