@@ -4,7 +4,7 @@ Cómo está hecha la primera versión.
 
 **Decidido (18/12/2026)**: diseño de la [maqueta](../maqueta/index.html)
 aprobado, dominio **subdominios.manuelcerezo.com**, plan **gratuito** de Workers,
-repo privado y nombres típicos activados por defecto.
+repo público (desde el 18/12/2026) y nombres típicos activados por defecto.
 
 **Pendiente**: la clave gratuita de Certspotter (ver «Fuentes»). Sin ella la web
 funciona solo con crt.sh y los nombres típicos.

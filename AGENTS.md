@@ -7,7 +7,7 @@ Estas instrucciones se aplican a todo el repositorio. Lee `README.md` y
 
 - Manuel aprobó el diseño de la [maqueta](maqueta/index.html) el 18/12/2026.
 - La web vivirá en **subdominios.manuelcerezo.com**, en el plan gratuito de Cloudflare Workers.
-- El repo es **privado**: la web no enlaza al código.
+- El repo es **público** desde el 18/12/2026 (antes era privado). No subas secretos, claves ni datos personales: todo lo que se sube es visible.
 
 ## Sincronización antes de empezar
 
