@@ -8,7 +8,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
-        como: resolve(import.meta.dirname, 'como-funciona/index.html'),
         notFound: resolve(import.meta.dirname, '404.html'),
       },
     },

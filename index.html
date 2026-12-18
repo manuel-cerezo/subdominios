@@ -31,13 +31,12 @@
     <div class="who">
       <a class="brand" href="/"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="4" cy="4" r="2.2" fill="currentColor" stroke="none"/><path d="M4 6.5v8M4 9.5h5M4 14.5h5" stroke-linecap="round"/><circle cx="12" cy="9.5" r="1.9"/><circle cx="12" cy="14.5" r="1.9"/></svg>subdominios</a>
       <p>Buscador de subdominios</p>
-      <p>por <a href="https://manuelcerezo.com">Manuel Cerezo</a></p>
+      <p>por <a href="https://manuelcerezo.com" target="_blank" rel="noopener">Manuel Cerezo<svg class="ext" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4 2h6v6M10 2 2.5 9.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="vh"> (abre otra web)</span></a></p>
     </div>
     <nav aria-label="Secciones"><ol class="nav">
-      <li><a href="/" aria-current="page"><span aria-hidden="true">01</span>Buscar</a></li>
-      <li><a href="/como-funciona/"><span aria-hidden="true">02</span>Cómo funciona</a></li>
-      <li><a href="/como-funciona/#api"><span aria-hidden="true">03</span>API</a></li>
-      <li><a href="https://manuelcerezo.com"><span aria-hidden="true">04</span>manuelcerezo.com ↗</a></li>
+      <li><a href="/" aria-current="page"><span class="n" aria-hidden="true">01</span><span>Buscar</span></a></li>
+      <li><a href="/#como"><span class="n" aria-hidden="true">02</span><span>Cómo funciona</span></a></li>
+      <li><a href="https://github.com/manuel-cerezo/subdominios" target="_blank" rel="noopener"><span class="n" aria-hidden="true">03</span><span>Código<svg class="ext" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4 2h6v6M10 2 2.5 9.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="vh"> (abre otra web)</span></span></a></li>
     </ol></nav>
     <div class="theme"><span>Tema</span><button class="key" type="button" data-theme-toggle>Auto</button></div>
   </aside>
@@ -65,13 +64,11 @@
 <li><span class="g">└──</span><span class="">obsidian</span><span>sin DNS · último certificado 2025</span></li>
 </ol>
       </div>
-      <div class="sec"><h2>Qué hace <sup>4</sup></h2><a href="/como-funciona/">Cómo funciona →</a></div>
-      <dl class="facts">
-        <div><dt>De dónde salen</dt><dd>De los registros públicos de Certificate Transparency: cada certificado HTTPS que se emite queda anotado con sus nombres. Además probamos 36 nombres típicos como <code>api</code> o <code>mail</code> por DNS.</dd></div>
-        <div><dt>Qué comprobamos</dt><dd>Si el nombre resuelve en DNS, qué código HTTP devuelve, el título de la página y, cuando se nota, quién la aloja. Una sola petición por subdominio.</dd></div>
-        <div><dt>Lo que no verás</dt><dd>Los subdominios que solo cubre un certificado comodín (<code>*.dominio</code>) ni los que nunca han tenido certificado propio. Es una lista de lo conocido, no de todo lo que existe.</dd></div>
-        <div><dt>Uso responsable</dt><dd>Solo fuentes públicas y una visita HTTP normal. Sin escaneo de puertos ni fuerza bruta. Hay un límite de búsquedas por persona y los resultados se guardan unas horas.</dd></div>
-      </dl>
+      <div class="sec" id="como"><h2>Cómo funciona</h2></div>
+      <div class="how">
+        <p>Cada certificado HTTPS queda apuntado en registros públicos con los nombres que protege. Leemos esos registros, probamos unos cuantos nombres típicos y visitamos una vez la portada de cada subdominio para ver si responde y dónde está alojado.</p>
+        <p class="small"><a class="u" href="https://github.com/manuel-cerezo/subdominios" target="_blank" rel="noopener">Ver el código<svg class="ext" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4 2h6v6M10 2 2.5 9.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="vh"> (abre otra web)</span></a> · ¿Es tu dominio y no quieres que salga? Pídelo en <a class="u" href="https://manuelcerezo.com" target="_blank" rel="noopener">manuelcerezo.com<svg class="ext" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4 2h6v6M10 2 2.5 9.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="vh"> (abre otra web)</span></a></p>
+      </div>
     </section>
 
     <section id="res" hidden>

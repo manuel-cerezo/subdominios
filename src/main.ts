@@ -501,8 +501,15 @@ function navigate(url: string) {
   history.pushState(null, '', url);
   swap(() => {
     fromUrl();
-    scrollTo({ top: 0 });
+    scrollToHash();
   });
+}
+
+/** Scrolls to the section in the address (#como), or to the top. */
+function scrollToHash() {
+  const target = location.hash && document.getElementById(location.hash.slice(1));
+  if (target) target.scrollIntoView();
+  else scrollTo({ top: 0 });
 }
 
 /** Plain clicks on links to this page ("/" or "/?d=…") stay on the page. */
@@ -536,6 +543,7 @@ document.addEventListener('click', (e) => {
   if (a && isSearchLink(a, e)) {
     e.preventDefault();
     if (a.href !== location.href) navigate(a.href);
+    else scrollToHash();
     return;
   }
   const b = t.closest<HTMLButtonElement>('button');

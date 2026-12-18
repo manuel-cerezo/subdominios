@@ -1,6 +1,6 @@
 // Small network helpers shared by the sources and the checks.
 
-export const USER_AGENT = 'subdominios.manuelcerezo.com (+https://subdominios.manuelcerezo.com/como-funciona/)';
+export const USER_AGENT = 'subdominios.manuelcerezo.com (+https://subdominios.manuelcerezo.com/#como)';
 
 export class TimeoutError extends Error {
   constructor(public ms: number) {

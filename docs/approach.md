@@ -120,7 +120,8 @@ nada.
   lista «sin comprobar» con un botón para seguir.
 - **Validación**: solo nombres de dominio registrables (nada de IPs,
   `localhost`, sufijos públicos ni TLD sueltos).
-- **User-Agent identificable** con la URL de la página «Cómo funciona», y una
+- **User-Agent identificable** con la URL de la sección «Cómo funciona» de la
+  portada (`/#como`), y una
   vía de exclusión: el dueño de un dominio puede pedir que no se compruebe (lista
   en KV).
 - **Turnstile** solo si aparece abuso: no lo ponemos de entrada para no
@@ -150,10 +151,14 @@ nada.
 - Los nombres se ordenan con el dominio primero y luego por el certificado más
   reciente. La página comprueba sola los 150 primeros, en lotes de 8 con 3 lotes
   a la vez; el resto se comprueba a petición, de 50 en 50.
+- Todo vive en una página. «Cómo funciona» es una sección de la portada con
+  dos frases y un enlace al código; la API no se documenta en la web (los
+  endpoints siguen, porque los usa la página). `/como-funciona/` redirige a
+  `/#como` con `public/_redirects`.
 - La portada y los resultados son la misma página: buscar, los ejemplos, el
   logo y «01 Buscar» cambian la vista con la History API, sin recargar. El
   cambio va dentro de `document.startViewTransition` (la caja de búsqueda se
-  desliza en lugar de saltar) y entre páginas (`/como-funciona/`) lo hace el
+  desliza en lugar de saltar) y entre páginas (del 404 a la portada) lo hace el
   navegador con `@view-transition`, con la barra lateral quieta. Mientras llegan
   los primeros nombres se ven filas esqueleto. Firefox, sin View Transitions,
   cambia igual pero sin animación.

@@ -4,9 +4,7 @@ Escribe un dominio y mira **todos sus subdominios**: si siguen vivos, qué
 página sirven y dónde están alojados. Gratis, sin cuenta y sin guardar nada
 tuyo.
 
-**[subdominios.manuelcerezo.com](https://subdominios.manuelcerezo.com)** ·
-[Cómo funciona](https://subdominios.manuelcerezo.com/como-funciona/) ·
-[API](https://subdominios.manuelcerezo.com/como-funciona/#api)
+**[subdominios.manuelcerezo.com](https://subdominios.manuelcerezo.com)**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/resultados-oscuro.png">
@@ -164,7 +162,7 @@ que sirve los estáticos y la API. El diseño sigue el de
 rojo de acento y modo claro y oscuro.
 
 ```text
-index.html, como-funciona/, 404.html   páginas
+index.html, 404.html   la página (todo en una) y el 404
 src/
   main.ts       la búsqueda: estado, tabla, filtros y exportación
   api.ts        las dos llamadas al Worker
